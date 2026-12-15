@@ -1,0 +1,530 @@
+(() => {
+  "use strict";
+
+  const PRESET_HINTS = {
+    light: "Kualitas nyaris identik, ukuran turun halus",
+    balanced: "Keseimbangan terbaik antara ukuran kecil & kejernihan",
+    maximum: "Kompresi agresif untuk ukuran sekecil mungkin",
+  };
+
+  const THEME_STORAGE_KEY = "celeris_theme";
+  const TOAST_LIFETIME_MS = 3200;
+
+  const state = {
+    files: [],
+    isRunning: false,
+    preset: "balanced",
+    targetEnabled: false,
+    targetUnit: "KB",
+    outputMode: "same",
+    archiveFormat: "zip",
+    lastOutputDir: "",
+  };
+
+  const dom = {};
+
+  document.addEventListener("DOMContentLoaded", initializeApp);
+
+  function initializeApp() {
+    cacheDomReferences();
+    restoreSavedTheme();
+    bindUiEvents();
+    bindWindowDragEffects();
+    waitForPywebviewApi();
+  }
+
+  function cacheDomReferences() {
+    dom.versionPill = document.getElementById("versionPill");
+    dom.headerStats = document.getElementById("headerStats");
+    dom.themeToggle = document.getElementById("themeToggle");
+    dom.dropzone = document.getElementById("dropzone");
+    dom.btnPickFiles = document.getElementById("btnPickFiles");
+    dom.btnPickFolder = document.getElementById("btnPickFolder");
+    dom.presetSegmented = document.getElementById("presetSegmented");
+    dom.presetHint = document.getElementById("presetHint");
+    dom.targetToggle = document.getElementById("targetToggle");
+    dom.targetValue = document.getElementById("targetValue");
+    dom.unitButtons = Array.from(document.querySelectorAll(".unit-btn"));
+    dom.quickChips = Array.from(document.querySelectorAll(".chip"));
+    dom.outputSegmented = document.getElementById("outputSegmented");
+    dom.customDirBox = document.getElementById("customDirBox");
+    dom.outputDirInput = document.getElementById("outputDirInput");
+    dom.btnPickOutput = document.getElementById("btnPickOutput");
+    dom.archiveSegmented = document.getElementById("archiveSegmented");
+    dom.queueBadge = document.getElementById("queueBadge");
+    dom.btnClearAll = document.getElementById("btnClearAll");
+    dom.fileList = document.getElementById("fileList");
+    dom.emptyState = document.getElementById("emptyState");
+    dom.overallProgress = document.getElementById("overallProgress");
+    dom.footerSummary = document.getElementById("footerSummary");
+    dom.btnOpenOutput = document.getElementById("btnOpenOutput");
+    dom.btnCancel = document.getElementById("btnCancel");
+    dom.btnStart = document.getElementById("btnStart");
+    dom.btnStartLabel = document.getElementById("btnStartLabel");
+    dom.toastContainer = document.getElementById("toastContainer");
+  }
+
+  function waitForPywebviewApi() {
+    if (window.pywebview && window.pywebview.api) {
+      hydrateInitialState();
+      return;
+    }
+    window.addEventListener("pywebviewready", hydrateInitialState, { once: true });
+  }
+
+  async function hydrateInitialState() {
+    const initial = await window.pywebview.api.get_initial_state();
+    dom.versionPill.textContent = `v${initial.appVersion}`;
+    state.files = initial.files || [];
+    state.lastOutputDir = initial.lastOutputDir || "";
+    renderAll();
+  }
+
+  function bindUiEvents() {
+    dom.themeToggle.addEventListener("click", toggleTheme);
+    dom.btnPickFiles.addEventListener("click", handlePickFiles);
+    dom.btnPickFolder.addEventListener("click", handlePickFolder);
+    dom.btnPickOutput.addEventListener("click", handlePickOutputFolder);
+    dom.btnClearAll.addEventListener("click", handleClearAll);
+    dom.btnStart.addEventListener("click", handleStartCompression);
+    dom.btnCancel.addEventListener("click", handleCancelCompression);
+    dom.btnOpenOutput.addEventListener("click", () => window.pywebview.api.open_last_output_folder());
+
+    dom.presetSegmented.addEventListener("click", handlePresetClick);
+    dom.outputSegmented.addEventListener("click", handleOutputModeClick);
+    dom.archiveSegmented.addEventListener("click", handleArchiveClick);
+    dom.targetToggle.addEventListener("change", syncTargetControls);
+
+    dom.unitButtons.forEach((button) => {
+      button.addEventListener("click", () => selectTargetUnit(button.dataset.unit));
+    });
+
+    dom.quickChips.forEach((chip) => {
+      chip.addEventListener("click", () => applyQuickTarget(chip.dataset.quickValue, chip.dataset.quickUnit));
+    });
+  }
+
+  function bindWindowDragEffects() {
+    let dragDepth = 0;
+
+    window.addEventListener("dragenter", (event) => {
+      event.preventDefault();
+      dragDepth += 1;
+      dom.dropzone.classList.add("drag-active");
+    });
+
+    window.addEventListener("dragover", (event) => {
+      event.preventDefault();
+    });
+
+    window.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) {
+        dom.dropzone.classList.remove("drag-active");
+      }
+    });
+
+    window.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dragDepth = 0;
+      dom.dropzone.classList.remove("drag-active");
+    });
+  }
+
+  window.__celerisReceive = function receiveBackendEvent(eventName, payload) {
+    if (eventName === "files_added") {
+      mergeAddedFiles(payload.files || []);
+      return;
+    }
+    if (eventName === "file_start") {
+      handleFileStart(payload);
+      return;
+    }
+    if (eventName === "file_done") {
+      handleFileDone(payload);
+      return;
+    }
+    if (eventName === "batch_done") {
+      handleBatchDone(payload);
+    }
+  };
+
+  async function handlePickFiles() {
+    const response = await window.pywebview.api.pick_files();
+    mergeAddedFiles(response.added || []);
+  }
+
+  async function handlePickFolder() {
+    const response = await window.pywebview.api.pick_folder();
+    mergeAddedFiles(response.added || []);
+  }
+
+  async function handlePickOutputFolder() {
+    const response = await window.pywebview.api.pick_output_folder();
+    if (response.path) {
+      dom.outputDirInput.value = response.path;
+    }
+  }
+
+  async function handleClearAll() {
+    const response = await window.pywebview.api.clear_files();
+    if (!response.cleared) return;
+    state.files = [];
+    dom.overallProgress.style.width = "0%";
+    dom.footerSummary.textContent = "Antrean dibersihkan.";
+    renderAll();
+  }
+
+  async function handleRemoveFile(path) {
+    const response = await window.pywebview.api.remove_file(path);
+    if (!response.removed) return;
+    state.files = state.files.filter((file) => file.path !== path);
+    renderAll();
+  }
+
+  async function handleStartCompression() {
+    const config = collectOptionsPayload();
+    const response = await window.pywebview.api.start_compression(config);
+    if (!response.started) {
+      showToast(response.error || "Gagal memulai kompresi.", "error");
+      return;
+    }
+    enterRunningState();
+  }
+
+  async function handleCancelCompression() {
+    await window.pywebview.api.cancel_compression();
+    dom.btnCancel.disabled = true;
+    dom.footerSummary.textContent = "Membatalkan setelah file saat ini selesai...";
+  }
+
+  function mergeAddedFiles(addedFiles) {
+    if (!addedFiles.length) return;
+    const existing = new Set(state.files.map((item) => item.path));
+    let newlyAdded = 0;
+
+    addedFiles.forEach((file) => {
+      if (!existing.has(file.path)) {
+        state.files.push(file);
+        existing.add(file.path);
+        newlyAdded += 1;
+      }
+    });
+
+    if (newlyAdded > 0) {
+      renderAll();
+      showToast(`${newlyAdded} file ditambahkan ke antrean.`, "info");
+    }
+  }
+
+  function enterRunningState() {
+    state.isRunning = true;
+    state.files.forEach((file) => {
+      file.status = "pending";
+      file.detail = "Menunggu giliran...";
+      file.compressedBytes = null;
+      file.compressedLabel = "";
+      file.savingsPercent = 0;
+    });
+    dom.overallProgress.style.width = "0%";
+    dom.footerSummary.textContent = `Memproses 0 / ${state.files.length} file...`;
+    renderAll();
+  }
+
+  function handleFileStart({ path, index, total }) {
+    const target = state.files.find((item) => item.path === path);
+    if (target) {
+      target.status = "running";
+      target.detail = "Sedang mengompresi...";
+    }
+    dom.footerSummary.textContent = `Memproses ${index} / ${total} file...`;
+    renderFileList();
+  }
+
+  function handleFileDone({ index, total, result }) {
+    const target = state.files.find((item) => item.path === result.path);
+    if (target) {
+      Object.assign(target, result);
+    }
+    const pct = total > 0 ? Math.round((index / total) * 100) : 0;
+    dom.overallProgress.style.width = `${pct}%`;
+    renderFileList();
+  }
+
+  function handleBatchDone(summary) {
+    state.isRunning = false;
+    if (summary.lastOutputDir) {
+      state.lastOutputDir = summary.lastOutputDir;
+    }
+
+    const prefix = summary.cancelled ? "Dibatalkan" : "Selesai";
+    if (summary.processedCount === 0) {
+      dom.footerSummary.textContent = `${prefix} — Tidak ada file yang diproses.`;
+    } else {
+      dom.footerSummary.textContent =
+        `${prefix} — ${summary.processedCount} file | ` +
+        `${summary.totalBeforeLabel} → ${summary.totalAfterLabel} ` +
+        `(Hemat ${summary.savedLabel} / ${summary.savingsPercent}%)`;
+    }
+
+    renderAll();
+    const toastTone = summary.failedCount > 0 ? "error" : "success";
+    showToast(
+      summary.cancelled
+        ? "Kompresi dibatalkan."
+        : `Selesai! Total hemat ${summary.savedLabel} (${summary.savingsPercent}%).`,
+      toastTone
+    );
+  }
+
+  function collectOptionsPayload() {
+    return {
+      preset: state.preset,
+      targetEnabled: state.targetEnabled,
+      targetValue: dom.targetValue.value,
+      targetUnit: state.targetUnit,
+      outputMode: state.outputMode,
+      outputDir: dom.outputDirInput.value,
+      archiveFormat: state.archiveFormat,
+    };
+  }
+
+  function handlePresetClick(event) {
+    const btn = event.target.closest(".seg-btn");
+    if (!btn || state.isRunning) return;
+    state.preset = btn.dataset.preset;
+    activateSegment(dom.presetSegmented, btn);
+    dom.presetHint.textContent = PRESET_HINTS[state.preset] || "";
+  }
+
+  function handleOutputModeClick(event) {
+    const btn = event.target.closest(".seg-btn");
+    if (!btn || state.isRunning) return;
+    state.outputMode = btn.dataset.output;
+    activateSegment(dom.outputSegmented, btn);
+    dom.customDirBox.classList.toggle("hidden", state.outputMode !== "custom");
+  }
+
+  function handleArchiveClick(event) {
+    const btn = event.target.closest(".seg-btn");
+    if (!btn || state.isRunning) return;
+    state.archiveFormat = btn.dataset.archive;
+    activateSegment(dom.archiveSegmented, btn);
+  }
+
+  function syncTargetControls() {
+    state.targetEnabled = dom.targetToggle.checked;
+    const disabled = !state.targetEnabled || state.isRunning;
+    dom.targetValue.disabled = disabled;
+    dom.unitButtons.forEach((btn) => {
+      btn.disabled = disabled;
+    });
+  }
+
+  function selectTargetUnit(unit) {
+    if (state.isRunning) return;
+    state.targetUnit = unit;
+    dom.unitButtons.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.unit === unit);
+    });
+  }
+
+  function applyQuickTarget(value, unit) {
+    if (state.isRunning) return;
+    dom.targetToggle.checked = true;
+    dom.targetValue.value = value;
+    selectTargetUnit(unit);
+    syncTargetControls();
+  }
+
+  function activateSegment(container, activeButton) {
+    container.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn === activeButton);
+    });
+  }
+
+  function renderAll() {
+    renderHeaderStats();
+    renderFileList();
+    renderControlStates();
+  }
+
+  function renderHeaderStats() {
+    const totalBytes = state.files.reduce((sum, item) => sum + (item.originalBytes || 0), 0);
+    dom.headerStats.textContent = `${state.files.length} file · ${formatBytes(totalBytes)}`;
+    dom.queueBadge.textContent = String(state.files.length);
+  }
+
+  function renderControlStates() {
+    const hasFiles = state.files.length > 0;
+    dom.btnPickFiles.disabled = state.isRunning;
+    dom.btnPickFolder.disabled = state.isRunning;
+    dom.btnClearAll.disabled = state.isRunning || !hasFiles;
+    dom.btnPickOutput.disabled = state.isRunning;
+    dom.targetToggle.disabled = state.isRunning;
+    dom.quickChips.forEach((chip) => {
+      chip.disabled = state.isRunning;
+    });
+    document.querySelectorAll(".seg-btn").forEach((btn) => {
+      btn.disabled = state.isRunning;
+    });
+    syncTargetControls();
+
+    dom.btnStart.disabled = state.isRunning || !hasFiles;
+    dom.btnStartLabel.textContent = state.isRunning ? "Memproses..." : "Kompres Semua";
+    dom.btnCancel.classList.toggle("hidden", !state.isRunning);
+    dom.btnCancel.disabled = !state.isRunning;
+    dom.btnOpenOutput.classList.toggle("hidden", state.isRunning || !state.lastOutputDir);
+  }
+
+  function renderFileList() {
+    dom.fileList.innerHTML = "";
+    if (state.files.length === 0) {
+      dom.fileList.appendChild(dom.emptyState);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    state.files.forEach((file) => fragment.appendChild(createFileCard(file)));
+    dom.fileList.appendChild(fragment);
+  }
+
+  function createFileCard(file) {
+    const card = document.createElement("div");
+    card.className = `file-card status-${file.status}`;
+
+    const badge = document.createElement("div");
+    badge.className = `type-badge type-${file.categoryCode}`;
+    badge.textContent = file.categoryCode;
+
+    const meta = document.createElement("div");
+    meta.className = "file-meta";
+    const nameEl = document.createElement("div");
+    nameEl.className = "file-name";
+    nameEl.textContent = file.name;
+    nameEl.title = file.path;
+
+    const subEl = document.createElement("div");
+    subEl.className = "file-sub";
+    const dot = document.createElement("span");
+    dot.className = "status-dot";
+    const detail = document.createElement("span");
+    detail.textContent = `${file.category} · ${file.detail}`;
+    subEl.append(dot, detail);
+    meta.append(nameEl, subEl);
+
+    const metrics = buildFileMetrics(file);
+    const actions = buildFileActions(file);
+
+    card.append(badge, meta, metrics, actions);
+    return card;
+  }
+
+  function buildFileMetrics(file) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "file-metrics";
+
+    const line = document.createElement("div");
+    line.className = "size-line";
+
+    const sizeSpan = document.createElement("span");
+    if (file.compressedLabel) {
+      sizeSpan.innerHTML = `${escapeHtml(file.originalLabel)} <span class="size-arrow">→</span> <span class="size-after">${escapeHtml(file.compressedLabel)}</span>`;
+    } else {
+      sizeSpan.textContent = file.originalLabel;
+    }
+    line.appendChild(sizeSpan);
+
+    if (file.status === "success" || file.status === "optimal" || file.status === "failed") {
+      const pill = document.createElement("span");
+      if (file.status === "failed") {
+        pill.className = "savings-pill error";
+        pill.textContent = "Gagal";
+      } else if (file.savingsPercent > 0) {
+        pill.className = "savings-pill";
+        pill.textContent = `-${file.savingsPercent}%`;
+      } else {
+        pill.className = "savings-pill neutral";
+        pill.textContent = "0%";
+      }
+      line.appendChild(pill);
+    }
+
+    const bar = document.createElement("div");
+    bar.className = "mini-bar";
+    const fill = document.createElement("div");
+    fill.className = "mini-bar-fill";
+    if (file.status === "success") {
+      fill.style.width = `${Math.max(8, Math.min(100, file.savingsPercent))}%`;
+    } else if (file.status === "optimal") {
+      fill.style.width = "100%";
+    }
+    bar.appendChild(fill);
+
+    wrapper.append(line, bar);
+    return wrapper;
+  }
+
+  function buildFileActions(file) {
+    const container = document.createElement("div");
+    container.className = "file-actions";
+
+    if (file.outputPath) {
+      const revealBtn = document.createElement("button");
+      revealBtn.type = "button";
+      revealBtn.className = "card-action-btn";
+      revealBtn.title = "Tampilkan file hasil di Explorer";
+      revealBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1M5 19h14a2 2 0 0 0 2-2l1-5H7l-2 7z"/></svg>';
+      revealBtn.addEventListener("click", () => window.pywebview.api.reveal_in_explorer(file.outputPath));
+      container.appendChild(revealBtn);
+    }
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "card-action-btn remove";
+    removeBtn.title = "Hapus dari daftar";
+    removeBtn.disabled = state.isRunning;
+    removeBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg>';
+    removeBtn.addEventListener("click", () => handleRemoveFile(file.path));
+    container.appendChild(removeBtn);
+
+    return container;
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute("data-theme") || "dark";
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+  }
+
+  function restoreSavedTheme() {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  }
+
+  function showToast(message, tone = "info") {
+    const toast = document.createElement("div");
+    toast.className = `toast ${tone}`;
+    toast.textContent = message;
+    dom.toastContainer.appendChild(toast);
+    window.setTimeout(() => toast.remove(), TOAST_LIFETIME_MS);
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
+  }
+})();

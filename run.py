@@ -1,0 +1,15 @@
+"""Standard Python entrypoint for Celeris."""
+
+import sys
+from pathlib import Path
+
+from shrinker.ui import launch_app
+
+
+def main() -> None:
+    initial_files = [Path(arg) for arg in sys.argv[1:]]
+    launch_app(initial_files=initial_files)
+
+
+if __name__ == "__main__":
+    main()
