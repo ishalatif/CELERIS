@@ -32,12 +32,12 @@ class OfficeCompressor(FileCompressor):
             suffix=options.suffix,
         )
         original_size = source_path.stat().st_size
-        if _is_within_target(original_size, options.target_size_bytes):
+        if _should_keep_original(original_size, options):
             return keep_original_copy(
                 source_path=source_path,
                 output_path=output_path,
                 category=self.category,
-                detail="Sudah di bawah target ukuran",
+                detail=_describe_skipped_office(options),
             )
 
         candidate_bytes = _repack_office_archive(source_path, options)
@@ -110,5 +110,13 @@ def _try_compress_media(
         return raw_bytes
 
 
-def _is_within_target(original_size: int, target_size_bytes: Optional[int]) -> bool:
-    return target_size_bytes is not None and original_size <= target_size_bytes
+def _should_keep_original(original_size: int, options: CompressionOptions) -> bool:
+    if options.target_size_bytes is not None:
+        return original_size <= options.target_size_bytes
+    return options.preset == CompressionPreset.ORIGINAL
+
+
+def _describe_skipped_office(options: CompressionOptions) -> str:
+    if options.target_size_bytes is not None:
+        return "Sudah di bawah target ukuran"
+    return "Format tetap asli (tanpa kompresi)"

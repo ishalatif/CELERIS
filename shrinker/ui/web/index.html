@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Celeris — Kompresor File Cepat &amp; Pintar</title>
+  <title>Celeris — Kompresor &amp; Konverter File Cepat</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -18,9 +18,9 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Celeris</h1>
-            <span class="version-pill" id="versionPill">v2.0</span>
+            <span class="version-pill" id="versionPill">v2.1</span>
           </div>
-          <p class="brand-subtitle">Cepat &middot; Tangkas &middot; Kompresi Pintar Semua File</p>
+          <p class="brand-subtitle">Cepat &middot; Tangkas &middot; Kompresi &amp; Konversi Format File</p>
         </div>
       </div>
 
@@ -50,7 +50,7 @@
           </div>
           <div class="dropzone-copy">
             <h2>Seret &amp; lepas file atau folder ke sini</h2>
-            <p>Mendukung <strong>Gambar</strong> (JPG, PNG, WebP, AVIF), <strong>PDF</strong>, <strong>Office</strong> (DOCX, XLSX, PPTX), dan <strong>file lainnya</strong></p>
+            <p>Mendukung <strong>Gambar</strong> (JPG, PNG, WebP, AVIF, BMP, TIFF, GIF, ICO), <strong>PDF</strong>, <strong>Office</strong>, serta <strong>ubah tipe file</strong></p>
           </div>
           <div class="dropzone-buttons">
             <button class="btn btn-primary" id="btnPickFiles" type="button">
@@ -72,6 +72,7 @@
             <span class="control-hint" id="presetHint">Keseimbangan terbaik antara ukuran kecil &amp; kejernihan</span>
           </div>
           <div class="segmented" id="presetSegmented" role="radiogroup" aria-label="Level Kompresi">
+            <button class="seg-btn" type="button" data-preset="original">Asli</button>
             <button class="seg-btn" type="button" data-preset="light">Ringan</button>
             <button class="seg-btn active" type="button" data-preset="balanced">Seimbang</button>
             <button class="seg-btn" type="button" data-preset="maximum">Maksimal</button>
@@ -105,12 +106,38 @@
         </div>
 
         <div class="control-group control-group-wide">
+          <div class="convert-block">
+            <div class="control-label-row">
+              <span class="control-label">Ubah Format File (Gambar &amp; PDF)</span>
+              <span class="control-hint" id="targetFormatHint">Tetap sesuai tipe file asli</span>
+            </div>
+            <div class="format-picker-row">
+              <div class="segmented segmented-sm" id="targetFormatSegmented" role="radiogroup" aria-label="Ubah Format File">
+                <button class="seg-btn active" type="button" data-target-format="original">Asli</button>
+                <button class="seg-btn" type="button" data-target-format="jpg">JPG</button>
+                <button class="seg-btn" type="button" data-target-format="png">PNG</button>
+                <button class="seg-btn" type="button" data-target-format="webp">WebP</button>
+                <button class="seg-btn" type="button" data-target-format="pdf">PDF</button>
+              </div>
+              <select class="format-select" id="extraFormatSelect" aria-label="Format file lainnya">
+                <option value="">Format lainnya...</option>
+                <option value="avif">AVIF</option>
+                <option value="bmp">BMP</option>
+                <option value="tiff">TIFF</option>
+                <option value="gif">GIF</option>
+                <option value="ico">ICO</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-group control-group-wide">
           <div class="sub-row">
             <div class="output-block">
               <span class="control-label">Lokasi Simpan</span>
               <div class="output-controls">
                 <div class="segmented segmented-sm" id="outputSegmented">
-                  <button class="seg-btn active" type="button" data-output="same">Folder sama (_kecil)</button>
+                  <button class="seg-btn active" type="button" data-output="same">Folder sama</button>
                   <button class="seg-btn" type="button" data-output="custom">Folder khusus</button>
                 </div>
                 <div class="custom-dir-box hidden" id="customDirBox">

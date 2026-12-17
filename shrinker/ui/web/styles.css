@@ -201,6 +201,7 @@ html, body {
   background: var(--surface);
   padding: 18px 20px;
   overflow: hidden;
+  cursor: pointer;
   transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -507,10 +508,63 @@ html, body {
 }
 
 .output-block,
-.format-block {
+.format-block,
+.convert-block {
   display: flex;
   flex-direction: column;
   gap: 7px;
+}
+
+.convert-block-image {
+  flex: 1;
+  min-width: 340px;
+}
+
+.format-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.format-select {
+  appearance: none;
+  padding: 7px 26px 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.format-select:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.format-select.active {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.format-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.format-select option {
+  background-color: var(--surface-elevated);
+  color: var(--text);
 }
 
 .output-block {
@@ -672,12 +726,72 @@ html, body {
   min-width: 0;
 }
 
+.file-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .file-name {
   font-size: 13.5px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.card-format-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.card-format-arrow {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.card-format-select {
+  appearance: none;
+  padding: 2px 18px 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 10px) 50%, calc(100% - 6px) 50%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.card-format-select:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.card-format-select.converting {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.card-format-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.card-format-select option {
+  background-color: var(--surface-elevated);
+  color: var(--text);
 }
 
 .file-sub {
@@ -747,6 +861,11 @@ html, body {
 .savings-pill.neutral {
   background: var(--warning-soft);
   color: var(--warning);
+}
+
+.savings-pill.converted {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .savings-pill.error {

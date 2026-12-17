@@ -9,16 +9,16 @@ from webview.dom import DOMEventHandler
 
 from shrinker.ui.bridge import APP_NAME, CelerisApi, format_js_dispatch
 
-WINDOW_TITLE = f"{APP_NAME} — Kompresor File Cepat & Pintar"
-WINDOW_WIDTH = 1040
-WINDOW_HEIGHT = 720
+WINDOW_TITLE = f"{APP_NAME} — Kompresor & Konverter File Cepat"
+WINDOW_WIDTH = 1060
+WINDOW_HEIGHT = 760
 MIN_WINDOW_WIDTH = 860
-MIN_WINDOW_HEIGHT = 580
+MIN_WINDOW_HEIGHT = 600
 
 FILE_DIALOG_TYPES = (
     "Semua File (*.*)",
-    "PDF & Dokumen (*.pdf;*.docx;*.xlsx;*.pptx)",
-    "Gambar (*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.tif;*.tiff;*.avif)",
+    "Gambar (*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif;*.ico)",
+    "PDF dan Dokumen (*.pdf;*.docx;*.xlsx;*.pptx)",
 )
 
 
@@ -48,20 +48,35 @@ def launch_app(initial_files: Iterable[Path] = ()) -> None:
 
 
 def _wire_window_callbacks(window: webview.Window, api: CelerisApi) -> None:
+    last_dialog_dir = _default_dialog_directory()
+
     def emit_event(event_name: str, payload: Dict[str, Any]) -> None:
         window.evaluate_js(format_js_dispatch(event_name, payload))
 
     def pick_files() -> List[Path]:
+        nonlocal last_dialog_dir
         selected = window.create_file_dialog(
             webview.FileDialog.OPEN,
+            directory=str(last_dialog_dir),
             allow_multiple=True,
             file_types=FILE_DIALOG_TYPES,
         )
-        return [Path(item) for item in selected] if selected else []
+        paths = _normalize_dialog_paths(selected)
+        if paths:
+            last_dialog_dir = paths[0].parent
+        return paths
 
     def pick_folder() -> Optional[Path]:
-        selected = window.create_file_dialog(webview.FileDialog.FOLDER)
-        return Path(selected[0]) if selected else None
+        nonlocal last_dialog_dir
+        selected = window.create_file_dialog(
+            webview.FileDialog.FOLDER,
+            directory=str(last_dialog_dir),
+        )
+        paths = _normalize_dialog_paths(selected)
+        if not paths:
+            return None
+        last_dialog_dir = paths[0]
+        return paths[0]
 
     api.bind_window_hooks(
         emit=emit_event,
@@ -69,6 +84,19 @@ def _wire_window_callbacks(window: webview.Window, api: CelerisApi) -> None:
         pick_folder=pick_folder,
         pick_output=pick_folder,
     )
+
+
+def _default_dialog_directory() -> Path:
+    home = Path.home()
+    return home if home.is_dir() else Path.cwd()
+
+
+def _normalize_dialog_paths(selected: Any) -> List[Path]:
+    if not selected:
+        return []
+    if isinstance(selected, str):
+        return [Path(selected)]
+    return [Path(item) for item in selected if item]
 
 
 def _attach_native_drag_drop(window: webview.Window, api: CelerisApi) -> None:

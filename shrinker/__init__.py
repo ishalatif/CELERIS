@@ -8,6 +8,8 @@ from shrinker.models import (
     CompressionResult,
     CompressionStatus,
     FileCategory,
+    ImageOutputFormat,
+    PdfOutputFormat,
 )
 
 __all__ = [
@@ -18,4 +20,6 @@ __all__ = [
     "CompressionResult",
     "CompressionStatus",
     "FileCategory",
+    "ImageOutputFormat",
+    "PdfOutputFormat",
 ]

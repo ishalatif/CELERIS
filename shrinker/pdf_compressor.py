@@ -10,11 +10,14 @@ from pypdf import PdfReader, PdfWriter
 
 from shrinker.base import FileCompressor, keep_original_copy, write_best_bytes
 from shrinker.formatters import build_output_path
+from shrinker.image_compressor import encode_pil_image
 from shrinker.models import (
     CompressionOptions,
     CompressionPreset,
     CompressionResult,
+    CompressionStatus,
     FileCategory,
+    PdfOutputFormat,
 )
 from shrinker.presets import get_profile
 
@@ -36,18 +39,21 @@ class PdfCompressor(FileCompressor):
         return FileCategory.PDF
 
     def compress(self, source_path: Path, options: CompressionOptions) -> CompressionResult:
+        if options.pdf_output_format != PdfOutputFormat.ORIGINAL:
+            return _convert_pdf_to_images(source_path, options)
+
         output_path = build_output_path(
             source_path=source_path,
             output_directory=options.output_directory,
             suffix=options.suffix,
         )
         original_size = source_path.stat().st_size
-        if _is_within_target(original_size, options.target_size_bytes):
+        if _should_keep_original(original_size, options):
             return keep_original_copy(
                 source_path=source_path,
                 output_path=output_path,
                 category=self.category,
-                detail="Sudah di bawah target ukuran",
+                detail=_describe_skipped_pdf(options),
             )
 
         best_bytes, method_label = _select_best_pdf_bytes(source_path, options)
@@ -58,6 +64,68 @@ class PdfCompressor(FileCompressor):
             category=self.category,
             detail=method_label,
         )
+
+
+def _convert_pdf_to_images(
+    source_path: Path,
+    options: CompressionOptions,
+) -> CompressionResult:
+    profile = get_profile(options.preset)
+    rendered_pages = _render_pdf_pages(source_path, profile.pdf_raster_dpi)
+    if not rendered_pages:
+        raise ValueError("PDF tidak memiliki halaman untuk dikonversi.")
+
+    target_extension = f".{options.pdf_output_format.value}"
+    output_paths = _write_converted_pages(source_path, rendered_pages, target_extension, options)
+    total_output_bytes = sum(path.stat().st_size for path in output_paths)
+    format_label = options.pdf_output_format.value.upper()
+
+    return CompressionResult(
+        source_path=source_path,
+        output_path=output_paths[0],
+        category=FileCategory.PDF,
+        original_bytes=source_path.stat().st_size,
+        compressed_bytes=total_output_bytes,
+        status=CompressionStatus.SUCCESS,
+        detail=f"Konversi PDF → {format_label} ({len(output_paths)} halaman)",
+    )
+
+
+def _write_converted_pages(
+    source_path: Path,
+    rendered_pages: List[Image.Image],
+    target_extension: str,
+    options: CompressionOptions,
+) -> List[Path]:
+    is_single_page = len(rendered_pages) == 1
+    output_paths: List[Path] = []
+
+    for page_index, page_image in enumerate(rendered_pages, start=1):
+        suffix = "" if is_single_page else f"_hal{page_index}"
+        page_path = build_output_path(
+            source_path=source_path,
+            output_directory=options.output_directory,
+            suffix=suffix,
+            extension_override=target_extension,
+        )
+        encoded = encode_pil_image(
+            image=page_image,
+            extension=target_extension,
+            preset=options.preset,
+            target_size_bytes=options.target_size_bytes,
+        )
+        page_path.write_bytes(encoded)
+        output_paths.append(page_path)
+
+    return output_paths
+
+
+def _render_pdf_pages(source_path: Path, dpi: int) -> List[Image.Image]:
+    document = pdfium.PdfDocument(source_path.read_bytes())
+    try:
+        return _render_all_pages(document, dpi)
+    finally:
+        document.close()
 
 
 def _select_best_pdf_bytes(
@@ -146,12 +214,7 @@ def _compress_page_streams(page) -> None:
 
 
 def _rasterize_pdf(source_path: Path, dpi: int, jpeg_quality: int) -> bytes:
-    document = pdfium.PdfDocument(str(source_path))
-    try:
-        rendered_pages = _render_all_pages(document, dpi)
-    finally:
-        document.close()
-
+    rendered_pages = _render_pdf_pages(source_path, dpi)
     if not rendered_pages:
         return source_path.read_bytes()
     return _assemble_pdf_from_images(rendered_pages, dpi, jpeg_quality)
@@ -189,5 +252,13 @@ def _assemble_pdf_from_images(
     return buffer.getvalue()
 
 
-def _is_within_target(original_size: int, target_size_bytes: Optional[int]) -> bool:
-    return target_size_bytes is not None and original_size <= target_size_bytes
+def _should_keep_original(original_size: int, options: CompressionOptions) -> bool:
+    if options.target_size_bytes is not None:
+        return original_size <= options.target_size_bytes
+    return options.preset == CompressionPreset.ORIGINAL
+
+
+def _describe_skipped_pdf(options: CompressionOptions) -> str:
+    if options.target_size_bytes is not None:
+        return "Sudah di bawah target ukuran"
+    return "Format tetap PDF (tanpa kompresi)"

@@ -6,7 +6,11 @@ import unittest
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+from PIL import Image
+from webview.util import parse_file_type
+
 from shrinker.ui.bridge import CelerisApi, format_js_dispatch
+from shrinker.ui.web_window import FILE_DIALOG_TYPES, _normalize_dialog_paths
 
 
 class CelerisApiTest(unittest.TestCase):
@@ -76,6 +80,99 @@ class CelerisApiTest(unittest.TestCase):
         snippet = format_js_dispatch("file_done", {"path": r"C:\Users\Test\file.pdf"})
         self.assertIn("window.__celerisReceive", snippet)
         self.assertIn("C:\\\\Users\\\\Test\\\\file.pdf", snippet)
+
+    def test_start_compression_supports_global_and_per_file_format_overrides(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            first_png = root / "pasfoto.png"
+            second_png = root / "logo.png"
+            sample_pdf = root / "berkas.pdf"
+            Image.new("RGBA", (180, 120), (40, 100, 200, 255)).save(first_png, format="PNG")
+            Image.new("RGBA", (180, 120), (200, 80, 40, 255)).save(second_png, format="PNG")
+            Image.new("RGB", (200, 260), (255, 255, 255)).save(sample_pdf, format="PDF", resolution=96.0)
+
+            file_results: Dict[str, Dict[str, Any]] = {}
+            done = threading.Event()
+
+            def capture(event_name: str, payload: Dict[str, Any]) -> None:
+                if event_name == "file_done":
+                    result = payload["result"]
+                    file_results[Path(result["path"]).name] = result
+                if event_name == "batch_done":
+                    done.set()
+
+            api = CelerisApi(initial_files=[first_png, second_png, sample_pdf])
+            api.bind_window_hooks(
+                emit=capture,
+                pick_files=lambda: [],
+                pick_folder=lambda: None,
+                pick_output=lambda: None,
+            )
+
+            started = api.start_compression(
+                {
+                    "preset": "original",
+                    "imageFormat": "jpg",
+                    "pdfFormat": "png",
+                    "fileFormatOverrides": {str(second_png.resolve()): "webp"},
+                }
+            )
+            self.assertTrue(started["started"])
+            self.assertTrue(done.wait(timeout=10))
+
+            self.assertTrue(file_results["pasfoto.png"]["converted"])
+            self.assertEqual(file_results["pasfoto.png"]["outputExtension"], "jpg")
+            self.assertTrue(file_results["logo.png"]["converted"])
+            self.assertEqual(file_results["logo.png"]["outputExtension"], "webp")
+            self.assertTrue(file_results["berkas.pdf"]["converted"])
+            self.assertEqual(file_results["berkas.pdf"]["outputExtension"], "png")
+
+    def test_start_compression_rejects_invalid_format_override(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sample = Path(tmp_dir) / "foto.png"
+            Image.new("RGB", (80, 80), (10, 20, 30)).save(sample, format="PNG")
+            api = CelerisApi(initial_files=[sample])
+
+            response = api.start_compression(
+                {"fileFormatOverrides": {str(sample.resolve()): "exe"}}
+            )
+            self.assertFalse(response["started"])
+            self.assertIn("tidak didukung", response["error"])
+
+    def test_file_dialog_types_are_valid_for_pywebview(self) -> None:
+        for file_filter in FILE_DIALOG_TYPES:
+            description, patterns = parse_file_type(file_filter)
+            self.assertTrue(description)
+            self.assertTrue(patterns)
+
+    def test_pick_files_reports_added_and_skipped_duplicates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sample = Path(tmp_dir) / "foto.jpg"
+            Image.new("RGB", (60, 60), (10, 20, 30)).save(sample, format="JPEG")
+
+            api = CelerisApi()
+            api.bind_window_hooks(
+                emit=lambda _e, _p: None,
+                pick_files=lambda: [sample],
+                pick_folder=lambda: None,
+                pick_output=lambda: None,
+            )
+
+            first_pick = api.pick_files()
+            second_pick = api.pick_files()
+
+            self.assertEqual(len(first_pick["added"]), 1)
+            self.assertEqual(first_pick["skippedDuplicates"], 0)
+            self.assertEqual(len(second_pick["added"]), 0)
+            self.assertEqual(second_pick["skippedDuplicates"], 1)
+
+    def test_normalize_dialog_paths_handles_none_str_and_tuple(self) -> None:
+        self.assertEqual(_normalize_dialog_paths(None), [])
+        self.assertEqual(_normalize_dialog_paths(r"C:\a.jpg"), [Path(r"C:\a.jpg")])
+        self.assertEqual(
+            _normalize_dialog_paths((r"C:\a.jpg", r"C:\b.png")),
+            [Path(r"C:\a.jpg"), Path(r"C:\b.png")],
+        )
 
 
 if __name__ == "__main__":

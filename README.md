@@ -2,7 +2,7 @@
 
 **Cepat · Tangkas · Elegan** — Aplikasi desktop Windows ringan dan modern untuk memperkecil ukuran berbagai jenis file secara pintar.
 
-[![Download Celeris v2.0.0](https://img.shields.io/badge/Download-Celeris%20Setup%20v2.0.0%20(Windows)-6366F1?style=for-the-badge&logo=windows)](https://github.com/ishalatif/CELERIS/releases/latest)
+[![Download Celeris v2.1.0](https://img.shields.io/badge/Download-Celeris%20Setup%20v2.1.0%20(Windows)-6366F1?style=for-the-badge&logo=windows)](https://github.com/ishalatif/CELERIS/releases/latest)
 
 ---
 
@@ -11,7 +11,7 @@
 Tidak perlu meng-install Python atau library tambahan apapun:
 
 1. Buka halaman [**Releases**](https://github.com/ishalatif/CELERIS/releases/latest).
-2. Unduh file **`Celeris-Setup-2.0.0.exe`**.
+2. Unduh file **`Celeris-Setup-2.1.0.exe`**.
 3. Klik ganda file installer tersebut, lalu klik **Next → Install**.
    - *(Jika Windows SmartScreen muncul karena installer belum bertanda tangan digital komersial, klik **More info → Run anyway**).*
 4. Centang **Buat shortcut di Desktop** agar mudah dibuka kapan saja.
@@ -20,8 +20,12 @@ Tidak perlu meng-install Python atau library tambahan apapun:
 
 ## Fitur Utama
 
+- **Konversi Tipe File (Ubah Format)**
+  - **Gambar ↔ Gambar / PDF**: ubah format gambar (`JPG`, `PNG`, `WebP`, `AVIF`, `BMP`, `TIFF`, `GIF`, `ICO`) ke format gambar lain atau langsung ke **PDF**, bisa secara massal maupun diatur khusus per file di daftar antrean.
+  - **PDF → Gambar**: ekspor halaman PDF menjadi `JPG`, `PNG`, atau `WebP` (otomatis penomoran `_hal1`, `_hal2`, dst. untuk PDF banyak halaman).
+  - **Kompresi & Konversi Sekaligus** atau pilih level **Asli** untuk hanya mengubah tipe file tanpa menurunkan dimensi.
 - **Kompresi Pintar per Jenis File**
-  - **Gambar** (`JPG`, `JPEG`, `PNG`, `WebP`, `BMP`, `TIFF`, `AVIF`) — optimasi kualitas, kuantisasi warna PNG, serta pengecilan dimensi otomatis tanpa merusak orientasi foto (EXIF).
+  - **Gambar** (`JPG`, `JPEG`, `PNG`, `WebP`, `BMP`, `TIFF`, `AVIF`, `GIF`, `ICO`) — optimasi kualitas, kuantisasi warna PNG, serta pengecilan dimensi otomatis tanpa merusak orientasi foto (EXIF).
   - **PDF** — optimasi struktur & gambar internal (`pypdf`), dilanjutkan rasterisasi adaptif (`pypdfium2`) bila diperlukan untuk menembus target ukuran KB/MB.
   - **Dokumen Office** (`.docx`, `.xlsx`, `.pptx`) — mengompresi media gambar di dalam dokumen & repacking arsip tanpa merusak format Office.
   - **File Lainnya (Universal)** — kompresi ke format **ZIP** (standar Windows) atau **ZSTD (`.zst`)** untuk rasio kompresi tinggi.

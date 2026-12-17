@@ -7,9 +7,35 @@ from typing import Optional
 
 
 class CompressionPreset(Enum):
+    ORIGINAL = "original"
     LIGHT = "light"
     BALANCED = "balanced"
     MAXIMUM = "maximum"
+
+
+class ImageOutputFormat(Enum):
+    ORIGINAL = "original"
+    JPG = "jpg"
+    PNG = "png"
+    WEBP = "webp"
+    AVIF = "avif"
+    BMP = "bmp"
+    TIFF = "tiff"
+    GIF = "gif"
+    ICO = "ico"
+    PDF = "pdf"
+
+
+class PdfOutputFormat(Enum):
+    ORIGINAL = "original"
+    JPG = "jpg"
+    PNG = "png"
+    WEBP = "webp"
+    AVIF = "avif"
+    BMP = "bmp"
+    TIFF = "tiff"
+    GIF = "gif"
+    ICO = "ico"
 
 
 class ArchiveFormat(Enum):
@@ -37,6 +63,8 @@ class CompressionOptions:
     target_size_bytes: Optional[int] = None
     output_directory: Optional[Path] = None
     archive_format: ArchiveFormat = ArchiveFormat.ZIP
+    image_output_format: ImageOutputFormat = ImageOutputFormat.ORIGINAL
+    pdf_output_format: PdfOutputFormat = PdfOutputFormat.ORIGINAL
     suffix: str = "_kecil"
 
 

@@ -67,3 +67,23 @@ def write_best_bytes(
         status=CompressionStatus.SUCCESS,
         detail=detail,
     )
+
+
+def write_converted_bytes(
+    source_path: Path,
+    output_path: Path,
+    converted_bytes: bytes,
+    category: FileCategory,
+    detail: str,
+) -> CompressionResult:
+    original_size = source_path.stat().st_size
+    output_path.write_bytes(converted_bytes)
+    return CompressionResult(
+        source_path=source_path,
+        output_path=output_path,
+        category=category,
+        original_bytes=original_size,
+        compressed_bytes=len(converted_bytes),
+        status=CompressionStatus.SUCCESS,
+        detail=detail,
+    )

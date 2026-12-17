@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import threading
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
@@ -16,10 +17,12 @@ from shrinker.models import (
     CompressionResult,
     CompressionStatus,
     FileCategory,
+    ImageOutputFormat,
+    PdfOutputFormat,
 )
 
 APP_NAME = "Celeris"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 
 CATEGORY_CODES = {
     FileCategory.IMAGE: "IMG",
@@ -84,34 +87,49 @@ class CelerisApi:
 
     def pick_files(self) -> Dict[str, Any]:
         if self._is_running or self._pick_files_dialog is None:
-            return {"added": []}
-        selected = self._pick_files_dialog()
-        added = self._collect_paths(selected)
-        return {"added": [self._serialize_queued_file(path) for path in added]}
+            return {"added": [], "skippedDuplicates": 0}
+        try:
+            selected = self._pick_files_dialog()
+        except Exception as error:
+            return {"added": [], "skippedDuplicates": 0, "error": str(error)}
+        added, skipped = self._collect_paths(selected)
+        return {
+            "added": [self._serialize_queued_file(path) for path in added],
+            "skippedDuplicates": skipped,
+        }
 
     def pick_folder(self) -> Dict[str, Any]:
         if self._is_running or self._pick_folder_dialog is None:
-            return {"added": []}
-        folder = self._pick_folder_dialog()
+            return {"added": [], "skippedDuplicates": 0}
+        try:
+            folder = self._pick_folder_dialog()
+        except Exception as error:
+            return {"added": [], "skippedDuplicates": 0, "error": str(error)}
         if folder is None:
-            return {"added": []}
-        added = self._collect_paths([folder])
-        return {"added": [self._serialize_queued_file(path) for path in added]}
+            return {"added": [], "skippedDuplicates": 0}
+        added, skipped = self._collect_paths([folder])
+        return {
+            "added": [self._serialize_queued_file(path) for path in added],
+            "skippedDuplicates": skipped,
+        }
 
     def pick_output_folder(self) -> Dict[str, str]:
         if self._is_running or self._pick_output_dialog is None:
             return {"path": ""}
-        folder = self._pick_output_dialog()
+        try:
+            folder = self._pick_output_dialog()
+        except Exception as error:
+            return {"path": "", "error": str(error)}
         return {"path": str(folder) if folder is not None else ""}
 
     def add_paths(self, raw_paths: List[str]) -> Dict[str, Any]:
         if self._is_running:
-            return {"added": []}
-        added = self._collect_paths(Path(item) for item in raw_paths if item)
+            return {"added": [], "skippedDuplicates": 0}
+        added, skipped = self._collect_paths(Path(item) for item in raw_paths if item)
         serialized = [self._serialize_queued_file(path) for path in added]
         if serialized:
             self._emit("files_added", {"files": serialized})
-        return {"added": serialized}
+        return {"added": serialized, "skippedDuplicates": skipped}
 
     def remove_file(self, raw_path: str) -> Dict[str, bool]:
         if self._is_running:
@@ -136,11 +154,11 @@ class CelerisApi:
         if not self._files:
             return {"started": False, "error": "Tambahkan file terlebih dahulu."}
 
-        options, error = _parse_options(config)
+        options, overrides, error = _parse_start_config(config)
         if error is not None or options is None:
             return {"started": False, "error": error or "Pengaturan tidak valid."}
 
-        self._launch_worker(list(self._files), options)
+        self._launch_worker(list(self._files), options, overrides)
         return {"started": True, "total": len(self._files)}
 
     def cancel_compression(self) -> Dict[str, bool]:
@@ -160,12 +178,17 @@ class CelerisApi:
             return {"opened": False}
         return {"opened": _open_windows_explorer(self._last_output_dir)}
 
-    def _launch_worker(self, file_paths: List[Path], options: CompressionOptions) -> None:
+    def _launch_worker(
+        self,
+        file_paths: List[Path],
+        options: CompressionOptions,
+        format_overrides: Dict[str, str],
+    ) -> None:
         self._is_running = True
         self._cancel_event.clear()
         worker = threading.Thread(
             target=self._run_compression_worker,
-            args=(file_paths, options),
+            args=(file_paths, options, format_overrides),
             daemon=True,
         )
         worker.start()
@@ -174,6 +197,7 @@ class CelerisApi:
         self,
         file_paths: List[Path],
         options: CompressionOptions,
+        format_overrides: Dict[str, str],
     ) -> None:
         results: List[CompressionResult] = []
         total = len(file_paths)
@@ -183,7 +207,12 @@ class CelerisApi:
                 if self._cancel_event.is_set():
                     break
                 self._emit("file_start", {"path": str(file_path), "index": index, "total": total})
-                result = self._engine.compress_file(file_path, options)
+                file_options = _apply_file_override(
+                    options,
+                    self._engine.classify_file(file_path),
+                    format_overrides.get(str(file_path)),
+                )
+                result = self._engine.compress_file(file_path, file_options)
                 results.append(result)
                 if result.output_path is not None:
                     self._last_output_dir = result.output_path.parent
@@ -199,17 +228,19 @@ class CelerisApi:
             self._is_running = False
             self._emit("batch_done", _build_batch_summary(results, self._cancel_event.is_set(), self._last_output_dir))
 
-    def _collect_paths(self, raw_paths: Iterable[Path]) -> List[Path]:
+    def _collect_paths(self, raw_paths: Iterable[Path]) -> tuple[List[Path], int]:
         added: List[Path] = []
+        skipped_duplicates = 0
         for candidate in raw_paths:
             for file_path in _expand_candidate_path(candidate):
                 resolved = file_path.resolve()
                 if resolved in self._file_set:
+                    skipped_duplicates += 1
                     continue
                 self._file_set.add(resolved)
                 self._files.append(resolved)
                 added.append(resolved)
-        return added
+        return added, skipped_duplicates
 
     def _serialize_queued_file(self, file_path: Path) -> Dict[str, Any]:
         category = self._engine.classify_file(file_path)
@@ -239,14 +270,19 @@ def _expand_candidate_path(candidate: Path) -> List[Path]:
     return []
 
 
-def _parse_options(config: Dict[str, Any]) -> tuple[Optional[CompressionOptions], Optional[str]]:
+def _parse_start_config(
+    config: Dict[str, Any],
+) -> tuple[Optional[CompressionOptions], Dict[str, str], Optional[str]]:
     try:
         preset = CompressionPreset(config.get("preset", CompressionPreset.BALANCED.value))
         archive_format = ArchiveFormat(config.get("archiveFormat", ArchiveFormat.ZIP.value))
+        image_format = ImageOutputFormat(config.get("imageFormat", ImageOutputFormat.ORIGINAL.value))
+        pdf_format = PdfOutputFormat(config.get("pdfFormat", PdfOutputFormat.ORIGINAL.value))
         target_bytes = _parse_optional_target(config)
         output_dir = _parse_optional_output_dir(config)
+        overrides = _parse_format_overrides(config.get("fileFormatOverrides"))
     except ValueError as error:
-        return None, str(error)
+        return None, {}, str(error)
 
     return (
         CompressionOptions(
@@ -254,9 +290,45 @@ def _parse_options(config: Dict[str, Any]) -> tuple[Optional[CompressionOptions]
             target_size_bytes=target_bytes,
             output_directory=output_dir,
             archive_format=archive_format,
+            image_output_format=image_format,
+            pdf_output_format=pdf_format,
         ),
+        overrides,
         None,
     )
+
+
+VALID_OVERRIDE_FORMATS = frozenset(
+    {fmt.value for fmt in ImageOutputFormat} | {fmt.value for fmt in PdfOutputFormat}
+)
+
+
+def _parse_format_overrides(raw_overrides: Any) -> Dict[str, str]:
+    if not isinstance(raw_overrides, dict):
+        return {}
+    cleaned: Dict[str, str] = {}
+    for path, raw_fmt in raw_overrides.items():
+        if not path or not raw_fmt:
+            continue
+        normalized = str(raw_fmt).lower()
+        if normalized not in VALID_OVERRIDE_FORMATS:
+            raise ValueError(f"Format konversi tidak didukung: {raw_fmt}")
+        cleaned[str(path)] = normalized
+    return cleaned
+
+
+def _apply_file_override(
+    base_options: CompressionOptions,
+    category: FileCategory,
+    override_value: Optional[str],
+) -> CompressionOptions:
+    if not override_value:
+        return base_options
+    if category == FileCategory.IMAGE:
+        return replace(base_options, image_output_format=ImageOutputFormat(override_value))
+    if category == FileCategory.PDF:
+        return replace(base_options, pdf_output_format=PdfOutputFormat(override_value))
+    return base_options
 
 
 def _parse_optional_target(config: Dict[str, Any]) -> Optional[int]:
@@ -280,9 +352,16 @@ def _parse_optional_output_dir(config: Dict[str, Any]) -> Optional[Path]:
 
 
 def _serialize_result(result: CompressionResult) -> Dict[str, Any]:
+    source_ext = result.source_path.suffix.lower().lstrip(".")
+    output_ext = result.output_path.suffix.lower().lstrip(".") if result.output_path else ""
+    is_converted = bool(output_ext and output_ext != source_ext)
+
     return {
         "path": str(result.source_path),
         "outputPath": str(result.output_path) if result.output_path else "",
+        "outputName": result.output_path.name if result.output_path else "",
+        "outputExtension": output_ext,
+        "converted": is_converted,
         "originalBytes": result.original_bytes,
         "originalLabel": format_byte_size(result.original_bytes),
         "compressedBytes": result.compressed_bytes,

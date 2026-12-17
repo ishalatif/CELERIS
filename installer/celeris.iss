@@ -1,7 +1,7 @@
 ; Inno Setup script for Celeris Windows Installer
 
 #define AppName "Celeris"
-#define AppVersion "2.0.0"
+#define AppVersion "2.1.0"
 #define AppPublisher "Celeris"
 #define AppExeName "Celeris.exe"
 

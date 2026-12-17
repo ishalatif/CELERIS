@@ -2,9 +2,35 @@
   "use strict";
 
   const PRESET_HINTS = {
+    original: "Hanya ubah format — kualitas & dimensi tetap asli",
     light: "Kualitas nyaris identik, ukuran turun halus",
     balanced: "Keseimbangan terbaik antara ukuran kecil & kejernihan",
     maximum: "Kompresi agresif untuk ukuran sekecil mungkin",
+  };
+
+  const IMAGE_FORMAT_LABELS = {
+    original: "Asli",
+    jpg: "JPG",
+    png: "PNG",
+    webp: "WebP",
+    avif: "AVIF",
+    bmp: "BMP",
+    tiff: "TIFF",
+    gif: "GIF",
+    ico: "ICO",
+    pdf: "PDF",
+  };
+
+  const PDF_FORMAT_LABELS = {
+    original: "Asli",
+    jpg: "JPG",
+    png: "PNG",
+    webp: "WebP",
+    avif: "AVIF",
+    bmp: "BMP",
+    tiff: "TIFF",
+    gif: "GIF",
+    ico: "ICO",
   };
 
   const THEME_STORAGE_KEY = "celeris_theme";
@@ -16,6 +42,8 @@
     preset: "balanced",
     targetEnabled: false,
     targetUnit: "KB",
+    targetFormat: "original",
+    fileFormatOverrides: {},
     outputMode: "same",
     archiveFormat: "zip",
     lastOutputDir: "",
@@ -46,6 +74,9 @@
     dom.targetValue = document.getElementById("targetValue");
     dom.unitButtons = Array.from(document.querySelectorAll(".unit-btn"));
     dom.quickChips = Array.from(document.querySelectorAll(".chip"));
+    dom.targetFormatSegmented = document.getElementById("targetFormatSegmented");
+    dom.extraFormatSelect = document.getElementById("extraFormatSelect");
+    dom.targetFormatHint = document.getElementById("targetFormatHint");
     dom.outputSegmented = document.getElementById("outputSegmented");
     dom.customDirBox = document.getElementById("customDirBox");
     dom.outputDirInput = document.getElementById("outputDirInput");
@@ -82,6 +113,7 @@
 
   function bindUiEvents() {
     dom.themeToggle.addEventListener("click", toggleTheme);
+    dom.dropzone.addEventListener("click", handleDropzoneClick);
     dom.btnPickFiles.addEventListener("click", handlePickFiles);
     dom.btnPickFolder.addEventListener("click", handlePickFolder);
     dom.btnPickOutput.addEventListener("click", handlePickOutputFolder);
@@ -91,6 +123,8 @@
     dom.btnOpenOutput.addEventListener("click", () => window.pywebview.api.open_last_output_folder());
 
     dom.presetSegmented.addEventListener("click", handlePresetClick);
+    dom.targetFormatSegmented.addEventListener("click", handleTargetFormatClick);
+    dom.extraFormatSelect.addEventListener("change", handleExtraFormatChange);
     dom.outputSegmented.addEventListener("click", handleOutputModeClick);
     dom.archiveSegmented.addEventListener("click", handleArchiveClick);
     dom.targetToggle.addEventListener("change", syncTargetControls);
@@ -149,20 +183,64 @@
     }
   };
 
+  function isBridgeReady() {
+    return Boolean(window.pywebview && window.pywebview.api);
+  }
+
+  function handleDropzoneClick(event) {
+    if (state.isRunning || event.target.closest("button")) return;
+    handlePickFiles();
+  }
+
   async function handlePickFiles() {
-    const response = await window.pywebview.api.pick_files();
-    mergeAddedFiles(response.added || []);
+    if (!isBridgeReady()) return;
+    try {
+      const response = await window.pywebview.api.pick_files();
+      handlePickResponse(response, "Gagal membuka dialog pilih file.");
+    } catch (error) {
+      showToast(`Gagal membuka dialog pilih file: ${error.message || error}`, "error");
+    }
   }
 
   async function handlePickFolder() {
-    const response = await window.pywebview.api.pick_folder();
-    mergeAddedFiles(response.added || []);
+    if (!isBridgeReady()) return;
+    try {
+      const response = await window.pywebview.api.pick_folder();
+      handlePickResponse(response, "Gagal membuka dialog pilih folder.");
+    } catch (error) {
+      showToast(`Gagal membuka dialog pilih folder: ${error.message || error}`, "error");
+    }
+  }
+
+  function handlePickResponse(response, fallbackError) {
+    if (!response) return;
+    if (response.error) {
+      showToast(`${fallbackError} (${response.error})`, "error");
+      return;
+    }
+    const added = response.added || [];
+    if (added.length > 0) {
+      mergeAddedFiles(added);
+      return;
+    }
+    if ((response.skippedDuplicates || 0) > 0) {
+      showToast("File yang dipilih sudah ada di daftar antrean.", "info");
+    }
   }
 
   async function handlePickOutputFolder() {
-    const response = await window.pywebview.api.pick_output_folder();
-    if (response.path) {
-      dom.outputDirInput.value = response.path;
+    if (!isBridgeReady()) return;
+    try {
+      const response = await window.pywebview.api.pick_output_folder();
+      if (response && response.error) {
+        showToast(`Gagal memilih folder output: ${response.error}`, "error");
+        return;
+      }
+      if (response && response.path) {
+        dom.outputDirInput.value = response.path;
+      }
+    } catch (error) {
+      showToast(`Gagal memilih folder output: ${error.message || error}`, "error");
     }
   }
 
@@ -170,6 +248,7 @@
     const response = await window.pywebview.api.clear_files();
     if (!response.cleared) return;
     state.files = [];
+    state.fileFormatOverrides = {};
     dom.overallProgress.style.width = "0%";
     dom.footerSummary.textContent = "Antrean dibersihkan.";
     renderAll();
@@ -178,18 +257,36 @@
   async function handleRemoveFile(path) {
     const response = await window.pywebview.api.remove_file(path);
     if (!response.removed) return;
+    delete state.fileFormatOverrides[path];
     state.files = state.files.filter((file) => file.path !== path);
     renderAll();
   }
 
   async function handleStartCompression() {
+    if (!isBridgeReady() || state.isRunning) return;
     const config = collectOptionsPayload();
-    const response = await window.pywebview.api.start_compression(config);
-    if (!response.started) {
-      showToast(response.error || "Gagal memulai kompresi.", "error");
-      return;
-    }
     enterRunningState();
+    try {
+      const response = await window.pywebview.api.start_compression(config);
+      if (!response || !response.started) {
+        revertRunningState();
+        showToast((response && response.error) || "Gagal memulai proses.", "error");
+      }
+    } catch (error) {
+      revertRunningState();
+      showToast(`Gagal memulai proses: ${error.message || error}`, "error");
+    }
+  }
+
+  function revertRunningState() {
+    state.isRunning = false;
+    state.files.forEach((file) => {
+      if (file.status === "pending") {
+        file.detail = "Siap diproses";
+      }
+    });
+    dom.footerSummary.textContent = "Siap memproses file.";
+    renderAll();
   }
 
   async function handleCancelCompression() {
@@ -225,6 +322,10 @@
       file.compressedBytes = null;
       file.compressedLabel = "";
       file.savingsPercent = 0;
+      file.converted = false;
+      file.outputName = "";
+      file.outputExtension = "";
+      file.outputPath = "";
     });
     dom.overallProgress.style.width = "0%";
     dom.footerSummary.textContent = `Memproses 0 / ${state.files.length} file...`;
@@ -235,7 +336,7 @@
     const target = state.files.find((item) => item.path === path);
     if (target) {
       target.status = "running";
-      target.detail = "Sedang mengompresi...";
+      target.detail = isFileConverting(target) ? "Sedang mengonversi..." : "Sedang mengompresi...";
     }
     dom.footerSummary.textContent = `Memproses ${index} / ${total} file...`;
     renderFileList();
@@ -257,32 +358,56 @@
       state.lastOutputDir = summary.lastOutputDir;
     }
 
-    const prefix = summary.cancelled ? "Dibatalkan" : "Selesai";
-    if (summary.processedCount === 0) {
-      dom.footerSummary.textContent = `${prefix} — Tidak ada file yang diproses.`;
-    } else {
-      dom.footerSummary.textContent =
-        `${prefix} — ${summary.processedCount} file | ` +
-        `${summary.totalBeforeLabel} → ${summary.totalAfterLabel} ` +
-        `(Hemat ${summary.savedLabel} / ${summary.savingsPercent}%)`;
-    }
+    const convertedCount = state.files.filter((item) => item.converted && item.status === "success").length;
+    dom.footerSummary.textContent = formatBatchSummaryText(summary, convertedCount);
 
     renderAll();
     const toastTone = summary.failedCount > 0 ? "error" : "success";
-    showToast(
-      summary.cancelled
-        ? "Kompresi dibatalkan."
-        : `Selesai! Total hemat ${summary.savedLabel} (${summary.savingsPercent}%).`,
-      toastTone
-    );
+    showToast(buildBatchToastMessage(summary, convertedCount), toastTone);
+  }
+
+  function formatBatchSummaryText(summary, convertedCount) {
+    const prefix = summary.cancelled ? "Dibatalkan" : "Selesai";
+    if (summary.processedCount === 0) {
+      return `${prefix} — Tidak ada file yang diproses.`;
+    }
+    if (summary.savedBytes > 0) {
+      return (
+        `${prefix} — ${summary.processedCount} file | ` +
+        `${summary.totalBeforeLabel} → ${summary.totalAfterLabel} ` +
+        `(Hemat ${summary.savedLabel} / ${summary.savingsPercent}%)`
+      );
+    }
+    if (convertedCount > 0) {
+      return (
+        `${prefix} — ${convertedCount} file berhasil diubah format | ` +
+        `${summary.totalBeforeLabel} → ${summary.totalAfterLabel}`
+      );
+    }
+    return `${prefix} — ${summary.processedCount} file | ${summary.totalBeforeLabel} → ${summary.totalAfterLabel}`;
+  }
+
+  function buildBatchToastMessage(summary, convertedCount) {
+    if (summary.cancelled) return "Proses dibatalkan.";
+    if (summary.savedBytes > 0) {
+      return `Selesai! Total hemat ${summary.savedLabel} (${summary.savingsPercent}%).`;
+    }
+    if (convertedCount > 0) {
+      return `Selesai! ${convertedCount} file berhasil diubah format.`;
+    }
+    return `Selesai memproses ${summary.processedCount} file.`;
   }
 
   function collectOptionsPayload() {
+    const pdfFormat = state.targetFormat === "pdf" ? "original" : state.targetFormat;
     return {
       preset: state.preset,
       targetEnabled: state.targetEnabled,
       targetValue: dom.targetValue.value,
       targetUnit: state.targetUnit,
+      imageFormat: state.targetFormat,
+      pdfFormat,
+      fileFormatOverrides: { ...state.fileFormatOverrides },
       outputMode: state.outputMode,
       outputDir: dom.outputDirInput.value,
       archiveFormat: state.archiveFormat,
@@ -295,6 +420,48 @@
     state.preset = btn.dataset.preset;
     activateSegment(dom.presetSegmented, btn);
     dom.presetHint.textContent = PRESET_HINTS[state.preset] || "";
+    renderControlStates();
+  }
+
+  function handleTargetFormatClick(event) {
+    const btn = event.target.closest(".seg-btn");
+    if (!btn || state.isRunning) return;
+    state.targetFormat = btn.dataset.targetFormat;
+    activateSegment(dom.targetFormatSegmented, btn);
+    dom.extraFormatSelect.value = "";
+    dom.extraFormatSelect.classList.remove("active");
+    updateTargetFormatHint();
+    renderAll();
+  }
+
+  function handleExtraFormatChange() {
+    if (state.isRunning) return;
+    const chosen = dom.extraFormatSelect.value;
+    if (!chosen) {
+      const originalBtn = dom.targetFormatSegmented.querySelector('[data-target-format="original"]');
+      state.targetFormat = "original";
+      activateSegment(dom.targetFormatSegmented, originalBtn);
+      dom.extraFormatSelect.classList.remove("active");
+    } else {
+      state.targetFormat = chosen;
+      activateSegment(dom.targetFormatSegmented, null);
+      dom.extraFormatSelect.classList.add("active");
+    }
+    updateTargetFormatHint();
+    renderAll();
+  }
+
+  function updateTargetFormatHint() {
+    if (state.targetFormat === "original") {
+      dom.targetFormatHint.textContent = "Tetap sesuai tipe file asli";
+      return;
+    }
+    if (state.targetFormat === "pdf") {
+      dom.targetFormatHint.textContent = "Semua gambar akan diubah ke PDF";
+      return;
+    }
+    const label = IMAGE_FORMAT_LABELS[state.targetFormat] || state.targetFormat.toUpperCase();
+    dom.targetFormatHint.textContent = `Semua gambar & PDF akan diubah ke ${label}`;
   }
 
   function handleOutputModeClick(event) {
@@ -319,6 +486,7 @@
     dom.unitButtons.forEach((btn) => {
       btn.disabled = disabled;
     });
+    updateStartButtonLabel();
   }
 
   function selectTargetUnit(unit) {
@@ -362,6 +530,7 @@
     dom.btnClearAll.disabled = state.isRunning || !hasFiles;
     dom.btnPickOutput.disabled = state.isRunning;
     dom.targetToggle.disabled = state.isRunning;
+    dom.extraFormatSelect.disabled = state.isRunning;
     dom.quickChips.forEach((chip) => {
       chip.disabled = state.isRunning;
     });
@@ -371,10 +540,51 @@
     syncTargetControls();
 
     dom.btnStart.disabled = state.isRunning || !hasFiles;
-    dom.btnStartLabel.textContent = state.isRunning ? "Memproses..." : "Kompres Semua";
+    updateStartButtonLabel();
     dom.btnCancel.classList.toggle("hidden", !state.isRunning);
     dom.btnCancel.disabled = !state.isRunning;
     dom.btnOpenOutput.classList.toggle("hidden", state.isRunning || !state.lastOutputDir);
+  }
+
+  function updateStartButtonLabel() {
+    if (state.isRunning) {
+      dom.btnStartLabel.textContent = "Memproses...";
+      return;
+    }
+    const convertingAny = hasAnyConversionActive();
+    if (!convertingAny) {
+      dom.btnStartLabel.textContent = "Kompres Semua";
+      return;
+    }
+    const isConvertOnly = state.preset === "original" && !state.targetEnabled;
+    dom.btnStartLabel.textContent = isConvertOnly ? "Konversi Semua" : "Kompres & Konversi";
+  }
+
+  function hasAnyConversionActive() {
+    if (state.files.length > 0) {
+      return state.files.some((file) => isFileConverting(file));
+    }
+    return state.targetFormat !== "original";
+  }
+
+  function getGlobalFormatForCategory(categoryCode) {
+    if (categoryCode === "IMG") return state.targetFormat;
+    if (categoryCode === "PDF") {
+      return state.targetFormat === "pdf" ? "original" : state.targetFormat;
+    }
+    return "original";
+  }
+
+  function getEffectiveFormat(file) {
+    const override = state.fileFormatOverrides[file.path];
+    if (override) return override;
+    return getGlobalFormatForCategory(file.categoryCode);
+  }
+
+  function isFileConverting(file) {
+    const targetFormat = getEffectiveFormat(file);
+    if (targetFormat === "original") return false;
+    return targetFormat !== (file.extension || "").toLowerCase();
   }
 
   function renderFileList() {
@@ -399,25 +609,97 @@
 
     const meta = document.createElement("div");
     meta.className = "file-meta";
+    const nameRow = document.createElement("div");
+    nameRow.className = "file-name-row";
+
     const nameEl = document.createElement("div");
     nameEl.className = "file-name";
     nameEl.textContent = file.name;
     nameEl.title = file.path;
+    nameRow.appendChild(nameEl);
+
+    const formatControl = buildCardFormatControl(file);
+    if (formatControl) {
+      nameRow.appendChild(formatControl);
+    }
 
     const subEl = document.createElement("div");
     subEl.className = "file-sub";
     const dot = document.createElement("span");
     dot.className = "status-dot";
     const detail = document.createElement("span");
-    detail.textContent = `${file.category} · ${file.detail}`;
+    const outputSuffix = file.converted && file.outputName ? ` · ${file.outputName}` : "";
+    detail.textContent = `${file.category} · ${file.detail}${outputSuffix}`;
     subEl.append(dot, detail);
-    meta.append(nameEl, subEl);
+    meta.append(nameRow, subEl);
 
     const metrics = buildFileMetrics(file);
     const actions = buildFileActions(file);
 
     card.append(badge, meta, metrics, actions);
     return card;
+  }
+
+  function buildCardFormatControl(file) {
+    const formatMap = getFormatMapForCategory(file.categoryCode);
+    if (!formatMap) return null;
+
+    const wrap = document.createElement("div");
+    wrap.className = "card-format-wrap";
+
+    const arrow = document.createElement("span");
+    arrow.className = "card-format-arrow";
+    arrow.textContent = "→";
+
+    const select = createCardFormatSelect(file, formatMap);
+    wrap.append(arrow, select);
+    return wrap;
+  }
+
+  function createCardFormatSelect(file, formatMap) {
+    const select = document.createElement("select");
+    select.className = "card-format-select";
+    select.title = "Pilih format hasil khusus untuk file ini";
+    select.disabled = state.isRunning;
+
+    populateCardFormatOptions(select, file, formatMap);
+    select.value = state.fileFormatOverrides[file.path] || "";
+    select.classList.toggle("converting", isFileConverting(file));
+    select.addEventListener("change", () => handleCardFormatOverride(file, select));
+    return select;
+  }
+
+  function populateCardFormatOptions(select, file, formatMap) {
+    const globalFormat = getGlobalFormatForCategory(file.categoryCode);
+    const globalLabel = formatMap[globalFormat] || "Asli";
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = globalFormat === "original" ? "Asli" : `${globalLabel} (Global)`;
+    select.appendChild(defaultOpt);
+
+    Object.entries(formatMap).forEach(([key, label]) => {
+      if (key === "original" && globalFormat === "original") return;
+      const opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = label;
+      select.appendChild(opt);
+    });
+  }
+
+  function handleCardFormatOverride(file, select) {
+    if (select.value) {
+      state.fileFormatOverrides[file.path] = select.value;
+    } else {
+      delete state.fileFormatOverrides[file.path];
+    }
+    select.classList.toggle("converting", isFileConverting(file));
+    updateStartButtonLabel();
+  }
+
+  function getFormatMapForCategory(categoryCode) {
+    if (categoryCode === "IMG") return IMAGE_FORMAT_LABELS;
+    if (categoryCode === "PDF") return PDF_FORMAT_LABELS;
+    return null;
   }
 
   function buildFileMetrics(file) {
@@ -443,6 +725,9 @@
       } else if (file.savingsPercent > 0) {
         pill.className = "savings-pill";
         pill.textContent = `-${file.savingsPercent}%`;
+      } else if (file.converted && file.outputExtension) {
+        pill.className = "savings-pill converted";
+        pill.textContent = `→ ${file.outputExtension.toUpperCase()}`;
       } else {
         pill.className = "savings-pill neutral";
         pill.textContent = "0%";
@@ -455,7 +740,8 @@
     const fill = document.createElement("div");
     fill.className = "mini-bar-fill";
     if (file.status === "success") {
-      fill.style.width = `${Math.max(8, Math.min(100, file.savingsPercent))}%`;
+      const barWidth = file.savingsPercent > 0 ? Math.max(8, Math.min(100, file.savingsPercent)) : 100;
+      fill.style.width = `${barWidth}%`;
     } else if (file.status === "optimal") {
       fill.style.width = "100%";
     }

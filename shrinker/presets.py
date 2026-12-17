@@ -9,7 +9,7 @@ BYTES_PER_KB = 1024
 BYTES_PER_MB = 1024 * 1024
 
 IMAGE_EXTENSIONS: FrozenSet[str] = frozenset(
-    {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".avif"}
+    {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".avif", ".gif", ".ico"}
 )
 PDF_EXTENSIONS: FrozenSet[str] = frozenset({".pdf"})
 OFFICE_EXTENSIONS: FrozenSet[str] = frozenset({".docx", ".xlsx", ".pptx"})
@@ -27,6 +27,15 @@ class PresetProfile:
 
 
 PRESET_PROFILES = {
+    CompressionPreset.ORIGINAL: PresetProfile(
+        image_quality=95,
+        image_max_dimension=0,
+        pdf_image_quality=95,
+        pdf_raster_dpi=200,
+        pdf_raster_quality=95,
+        zstd_level=6,
+        zip_level=6,
+    ),
     CompressionPreset.LIGHT: PresetProfile(
         image_quality=85,
         image_max_dimension=2560,
