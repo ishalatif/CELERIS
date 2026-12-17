@@ -1,7 +1,9 @@
 ; Inno Setup script for Celeris Windows Installer
 
 #define AppName "Celeris"
-#define AppVersion "2.1.0"
+#ifndef AppVersion
+  #define AppVersion "2.2.0"
+#endif
 #define AppPublisher "Celeris"
 #define AppExeName "Celeris.exe"
 
@@ -22,6 +24,11 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 DisableProgramGroupPage=yes
+CloseApplications=force
+RestartApplications=yes
+DirExistsWarning=no
+UsePreviousAppDir=yes
+UsePreviousTasks=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -38,3 +45,4 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Jalankan {#AppName} sekarang"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExeName}"; Flags: nowait skipifnotsilent

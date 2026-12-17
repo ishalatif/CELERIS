@@ -35,6 +35,7 @@
 
   const THEME_STORAGE_KEY = "celeris_theme";
   const TOAST_LIFETIME_MS = 3200;
+  const AUTO_UPDATE_CHECK_DELAY_MS = 1500;
 
   const state = {
     files: [],
@@ -47,6 +48,14 @@
     outputMode: "same",
     archiveFormat: "zip",
     lastOutputDir: "",
+    update: {
+      isChecking: false,
+      isManualCheck: false,
+      isDownloading: false,
+      isInstalling: false,
+      isReady: false,
+      info: null,
+    },
   };
 
   const dom = {};
@@ -64,6 +73,18 @@
   function cacheDomReferences() {
     dom.versionPill = document.getElementById("versionPill");
     dom.headerStats = document.getElementById("headerStats");
+    dom.btnCheckUpdate = document.getElementById("btnCheckUpdate");
+    dom.updateDot = document.getElementById("updateDot");
+    dom.updateBanner = document.getElementById("updateBanner");
+    dom.updateBannerTitle = document.getElementById("updateBannerTitle");
+    dom.updateSizePill = document.getElementById("updateSizePill");
+    dom.updateBannerSub = document.getElementById("updateBannerSub");
+    dom.updateProgressTrack = document.getElementById("updateProgressTrack");
+    dom.updateProgressFill = document.getElementById("updateProgressFill");
+    dom.btnReleaseNotes = document.getElementById("btnReleaseNotes");
+    dom.btnUpdateNow = document.getElementById("btnUpdateNow");
+    dom.btnCancelUpdate = document.getElementById("btnCancelUpdate");
+    dom.btnDismissUpdate = document.getElementById("btnDismissUpdate");
     dom.themeToggle = document.getElementById("themeToggle");
     dom.dropzone = document.getElementById("dropzone");
     dom.btnPickFiles = document.getElementById("btnPickFiles");
@@ -109,9 +130,15 @@
     state.files = initial.files || [];
     state.lastOutputDir = initial.lastOutputDir || "";
     renderAll();
+    window.setTimeout(checkUpdatesSilently, AUTO_UPDATE_CHECK_DELAY_MS);
   }
 
   function bindUiEvents() {
+    dom.btnCheckUpdate.addEventListener("click", checkUpdatesManually);
+    dom.btnReleaseNotes.addEventListener("click", handleOpenReleaseNotes);
+    dom.btnUpdateNow.addEventListener("click", handleUpdateNowClick);
+    dom.btnCancelUpdate.addEventListener("click", handleCancelUpdate);
+    dom.btnDismissUpdate.addEventListener("click", dismissUpdateBanner);
     dom.themeToggle.addEventListener("click", toggleTheme);
     dom.dropzone.addEventListener("click", handleDropzoneClick);
     dom.btnPickFiles.addEventListener("click", handlePickFiles);
@@ -180,6 +207,26 @@
     }
     if (eventName === "batch_done") {
       handleBatchDone(payload);
+      return;
+    }
+    if (eventName === "update_checked") {
+      handleUpdateChecked(payload);
+      return;
+    }
+    if (eventName === "update_progress") {
+      handleUpdateProgress(payload);
+      return;
+    }
+    if (eventName === "update_ready") {
+      handleUpdateReady(payload);
+      return;
+    }
+    if (eventName === "update_cancelled") {
+      handleUpdateCancelled();
+      return;
+    }
+    if (eventName === "update_error") {
+      handleUpdateError(payload);
     }
   };
 
@@ -812,5 +859,184 @@
     const div = document.createElement("div");
     div.textContent = text;
     return div.innerHTML;
+  }
+
+  async function checkUpdatesSilently() {
+    if (!isBridgeReady() || state.update.isChecking || state.update.isDownloading) return;
+    state.update.isManualCheck = false;
+    await startUpdateCheckRequest();
+  }
+
+  async function checkUpdatesManually() {
+    if (!isBridgeReady() || state.update.isChecking || state.update.isDownloading) return;
+    state.update.isManualCheck = true;
+    await startUpdateCheckRequest();
+  }
+
+  async function startUpdateCheckRequest() {
+    state.update.isChecking = true;
+    dom.btnCheckUpdate.classList.add("checking");
+    dom.btnCheckUpdate.disabled = true;
+    try {
+      const response = await window.pywebview.api.check_for_updates();
+      if (!response || !response.started) {
+        finishUpdateCheckIndicator();
+      }
+    } catch (error) {
+      finishUpdateCheckIndicator();
+      if (state.update.isManualCheck) {
+        showToast(`Gagal mengecek pembaruan: ${error.message || error}`, "error");
+      }
+    }
+  }
+
+  function finishUpdateCheckIndicator() {
+    state.update.isChecking = false;
+    dom.btnCheckUpdate.classList.remove("checking");
+    dom.btnCheckUpdate.disabled = false;
+  }
+
+  function handleUpdateChecked(payload) {
+    finishUpdateCheckIndicator();
+    const isManual = state.update.isManualCheck;
+    state.update.isManualCheck = false;
+
+    if (payload.status === "update_available") {
+      state.update.info = payload;
+      state.update.isReady = false;
+      dom.updateDot.classList.remove("hidden");
+      showUpdateAvailableBanner(payload);
+      if (isManual) {
+        showToast(`Pembaruan Celeris v${payload.latestVersion} tersedia!`, "info");
+      }
+      return;
+    }
+
+    dom.updateDot.classList.add("hidden");
+    if (!isManual) return;
+
+    if (payload.status === "up_to_date") {
+      showToast(`Celeris sudah versi terbaru (v${payload.currentVersion}).`, "success");
+      return;
+    }
+    showToast(payload.error || "Gagal mengecek pembaruan.", "error");
+  }
+
+  function showUpdateAvailableBanner(info) {
+    dom.updateBannerTitle.textContent = `Celeris v${info.latestVersion} tersedia`;
+    if (info.assetSizeLabel) {
+      dom.updateSizePill.textContent = info.assetSizeLabel;
+      dom.updateSizePill.classList.remove("hidden");
+    } else {
+      dom.updateSizePill.classList.add("hidden");
+    }
+    dom.updateBannerSub.textContent =
+      info.releaseNotes || "Klik Update & Restart untuk memperbarui langsung dari aplikasi.";
+    dom.updateProgressTrack.classList.add("hidden");
+    dom.updateProgressFill.style.width = "0%";
+    dom.btnUpdateNow.textContent = "Update & Restart";
+    dom.btnUpdateNow.disabled = false;
+    dom.btnUpdateNow.classList.remove("hidden");
+    dom.btnCancelUpdate.classList.add("hidden");
+    dom.btnDismissUpdate.classList.remove("hidden");
+    dom.updateBanner.classList.remove("hidden");
+  }
+
+  async function handleUpdateNowClick() {
+    if (!isBridgeReady() || state.update.isDownloading || state.update.isInstalling) return;
+    if (state.update.isReady) {
+      await launchDownloadedUpdate();
+      return;
+    }
+    await startUpdateDownload();
+  }
+
+  async function startUpdateDownload() {
+    const response = await window.pywebview.api.start_update_download();
+    if (!response || !response.started) {
+      showToast((response && response.error) || "Gagal memulai unduhan update.", "error");
+      return;
+    }
+    state.update.isDownloading = true;
+    dom.updateBannerSub.textContent = "Menghubungkan dan mengunduh pembaruan...";
+    dom.updateProgressTrack.classList.remove("hidden");
+    dom.updateProgressFill.style.width = "0%";
+    dom.btnUpdateNow.classList.add("hidden");
+    dom.btnCancelUpdate.classList.remove("hidden");
+    dom.btnCancelUpdate.disabled = false;
+    dom.btnDismissUpdate.classList.add("hidden");
+  }
+
+  function handleUpdateProgress(progress) {
+    const pct = Math.max(0, Math.min(100, progress.percent || 0));
+    dom.updateProgressFill.style.width = `${pct}%`;
+    const sizeText = progress.totalLabel
+      ? `${progress.downloadedLabel} / ${progress.totalLabel}`
+      : progress.downloadedLabel;
+    dom.updateBannerSub.textContent = `Mengunduh pembaruan... ${Math.round(pct)}% (${sizeText})`;
+  }
+
+  async function handleUpdateReady(payload) {
+    state.update.isDownloading = false;
+    state.update.isReady = true;
+    dom.updateProgressFill.style.width = "100%";
+    dom.btnCancelUpdate.classList.add("hidden");
+    dom.updateBannerSub.textContent = `Unduhan v${payload.version || ""} selesai. Memasang & memulai ulang...`;
+    await launchDownloadedUpdate();
+  }
+
+  async function launchDownloadedUpdate() {
+    state.update.isInstalling = true;
+    dom.btnUpdateNow.classList.add("hidden");
+    try {
+      const response = await window.pywebview.api.install_downloaded_update();
+      if (!response || !response.launched) {
+        state.update.isInstalling = false;
+        dom.btnUpdateNow.textContent = "Pasang Sekarang";
+        dom.btnUpdateNow.classList.remove("hidden");
+        dom.btnDismissUpdate.classList.remove("hidden");
+        showToast((response && response.error) || "Gagal menjalankan installer update.", "error");
+      }
+    } catch (error) {
+      state.update.isInstalling = false;
+      dom.btnUpdateNow.textContent = "Pasang Sekarang";
+      dom.btnUpdateNow.classList.remove("hidden");
+      dom.btnDismissUpdate.classList.remove("hidden");
+      showToast(`Gagal memasang update: ${error.message || error}`, "error");
+    }
+  }
+
+  async function handleCancelUpdate() {
+    if (!isBridgeReady() || !state.update.isDownloading) return;
+    dom.btnCancelUpdate.disabled = true;
+    dom.updateBannerSub.textContent = "Membatalkan unduhan...";
+    await window.pywebview.api.cancel_update_download();
+  }
+
+  function handleUpdateCancelled() {
+    state.update.isDownloading = false;
+    if (state.update.info) {
+      showUpdateAvailableBanner(state.update.info);
+    }
+    showToast("Unduhan pembaruan dibatalkan.", "info");
+  }
+
+  function handleUpdateError(payload) {
+    state.update.isDownloading = false;
+    state.update.isInstalling = false;
+    if (state.update.info) {
+      showUpdateAvailableBanner(state.update.info);
+    }
+    showToast((payload && payload.message) || "Gagal mengunduh pembaruan.", "error");
+  }
+
+  function dismissUpdateBanner() {
+    if (state.update.isDownloading || state.update.isInstalling) return;
+    dom.updateBanner.classList.add("hidden");
+  }
+
+  function handleOpenReleaseNotes() {
+    if (!isBridgeReady()) return;
+    window.pywebview.api.open_release_page();
   }
 })();

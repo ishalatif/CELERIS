@@ -20,9 +20,9 @@ from shrinker.models import (
     ImageOutputFormat,
     PdfOutputFormat,
 )
-
-APP_NAME = "Celeris"
-APP_VERSION = "2.1.0"
+from shrinker.ui.update_controller import ExitRequester, UpdateController
+from shrinker.updater import AppUpdater
+from shrinker.version import APP_NAME, APP_VERSION
 
 CATEGORY_CODES = {
     FileCategory.IMAGE: "IMG",
@@ -50,8 +50,10 @@ class CelerisApi:
         self,
         initial_files: Iterable[Path] = (),
         engine: Optional[CompressionEngine] = None,
+        updater: Optional[AppUpdater] = None,
     ) -> None:
         self._engine = engine if engine is not None else CompressionEngine()
+        self._update_controller = UpdateController(updater=updater)
         self._files: List[Path] = []
         self._file_set: set[Path] = set()
         self._cancel_event = threading.Event()
@@ -70,11 +72,16 @@ class CelerisApi:
         pick_files: FilePicker,
         pick_folder: FolderPicker,
         pick_output: FolderPicker,
+        request_exit: Optional[ExitRequester] = None,
     ) -> None:
         self._emit = emit
         self._pick_files_dialog = pick_files
         self._pick_folder_dialog = pick_folder
         self._pick_output_dialog = pick_output
+        self._update_controller.bind_hooks(
+            emit=emit,
+            request_exit=request_exit if request_exit is not None else _noop_exit,
+        )
 
     def get_initial_state(self) -> Dict[str, Any]:
         return {
@@ -177,6 +184,25 @@ class CelerisApi:
         if self._last_output_dir is None or not self._last_output_dir.exists():
             return {"opened": False}
         return {"opened": _open_windows_explorer(self._last_output_dir)}
+
+    def check_for_updates(self) -> Dict[str, Any]:
+        return self._update_controller.check_for_updates()
+
+    def start_update_download(self) -> Dict[str, Any]:
+        if self._is_running:
+            return {"started": False, "error": "Tunggu proses kompresi selesai sebelum memperbarui."}
+        return self._update_controller.start_download()
+
+    def cancel_update_download(self) -> Dict[str, bool]:
+        return self._update_controller.cancel_download()
+
+    def install_downloaded_update(self) -> Dict[str, Any]:
+        if self._is_running:
+            return {"launched": False, "error": "Tunggu proses kompresi selesai sebelum memasang update."}
+        return self._update_controller.install_downloaded_update()
+
+    def open_release_page(self) -> Dict[str, bool]:
+        return self._update_controller.open_release_page()
 
     def _launch_worker(
         self,
@@ -413,6 +439,10 @@ def _open_windows_explorer(target: Path) -> bool:
 
 
 def _noop_emitter(_event_name: str, _payload: Dict[str, Any]) -> None:
+    return
+
+
+def _noop_exit() -> None:
     return
 
 

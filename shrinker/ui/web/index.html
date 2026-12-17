@@ -18,7 +18,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Celeris</h1>
-            <span class="version-pill" id="versionPill">v2.1</span>
+            <span class="version-pill" id="versionPill">v2.2.0</span>
           </div>
           <p class="brand-subtitle">Cepat &middot; Tangkas &middot; Kompresi &amp; Konversi Format File</p>
         </div>
@@ -26,6 +26,15 @@
 
       <div class="topbar-actions">
         <div class="live-stat-pill" id="headerStats">0 file &middot; 0 B</div>
+        <button class="icon-btn update-check-btn" id="btnCheckUpdate" type="button" title="Cek Pembaruan Aplikasi" aria-label="Cek Pembaruan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M3 3v5h5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M16 16h5v5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="update-dot hidden" id="updateDot" aria-hidden="true"></span>
+        </button>
         <button class="icon-btn" id="themeToggle" title="Ganti Mode Gelap / Terang" aria-label="Ganti Tema">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="4"></circle>
@@ -37,6 +46,37 @@
         </button>
       </div>
     </header>
+
+    <section class="update-banner hidden" id="updateBanner" aria-live="polite">
+      <div class="update-banner-inner">
+        <div class="update-banner-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M4 17v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="update-banner-copy">
+          <div class="update-banner-title-row">
+            <strong id="updateBannerTitle">Pembaruan tersedia</strong>
+            <span class="update-size-pill hidden" id="updateSizePill"></span>
+          </div>
+          <p class="update-banner-sub" id="updateBannerSub">Klik Update &amp; Restart untuk memperbarui aplikasi secara otomatis.</p>
+          <div class="update-progress-track hidden" id="updateProgressTrack">
+            <div class="update-progress-fill" id="updateProgressFill"></div>
+          </div>
+        </div>
+        <div class="update-banner-actions">
+          <button class="btn btn-ghost btn-sm" id="btnReleaseNotes" type="button">Catatan Rilis</button>
+          <button class="btn btn-primary btn-sm" id="btnUpdateNow" type="button">Update &amp; Restart</button>
+          <button class="btn btn-danger btn-sm hidden" id="btnCancelUpdate" type="button">Batal</button>
+          <button class="icon-btn icon-btn-sm" id="btnDismissUpdate" type="button" title="Tutup sementara" aria-label="Tutup banner pembaruan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
 
     <main class="workspace">
       <section class="dropzone" id="dropzone" tabindex="0">

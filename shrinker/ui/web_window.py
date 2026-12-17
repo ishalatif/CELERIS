@@ -78,11 +78,15 @@ def _wire_window_callbacks(window: webview.Window, api: CelerisApi) -> None:
         last_dialog_dir = paths[0]
         return paths[0]
 
+    def request_exit() -> None:
+        window.destroy()
+
     api.bind_window_hooks(
         emit=emit_event,
         pick_files=pick_files,
         pick_folder=pick_folder,
         pick_output=pick_folder,
+        request_exit=request_exit,
     )
 
 

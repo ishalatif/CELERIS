@@ -47,5 +47,16 @@ if (-not $iscc) {
 }
 
 Write-Host "Compiling Celeris Windows Setup.exe..."
-& $iscc installer\celeris.iss
+$appVersion = (& $venvPython -c "from shrinker.version import APP_VERSION; print(APP_VERSION)").Trim()
+& $iscc "/DAppVersion=$appVersion" installer\celeris.iss
+
+$installerFile = Join-Path $PSScriptRoot "release\Celeris-Setup-$appVersion.exe"
+if (Test-Path $installerFile) {
+    $hash = (Get-FileHash -Path $installerFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    $checksumLine = "$hash  $(Split-Path $installerFile -Leaf)`n"
+    $checksumPath = Join-Path $PSScriptRoot "release\SHA256SUMS.txt"
+    [System.IO.File]::WriteAllText($checksumPath, $checksumLine, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "SHA256SUMS.txt generated: $hash"
+}
+
 Write-Host "Selesai! Installer tersedia di folder release\."
