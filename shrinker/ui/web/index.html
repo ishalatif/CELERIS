@@ -1,33 +1,67 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Celeris — Kompresor &amp; Konverter File Cepat</title>
+  <title>Celeris — Kompresor &amp; Konverter File</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none">
-            <path d="M18.5 4L8 17.5h7.2L13.5 28 24 14.5h-7.2L18.5 4z" fill="currentColor" />
-          </svg>
-        </div>
-        <div class="brand-text">
-          <div class="brand-title-row">
-            <h1>Celeris</h1>
-            <span class="version-pill" id="versionPill">v2.2.0</span>
+    <header class="command-bar" role="toolbar" aria-label="Toolbar Utama">
+      <div class="command-bar-left">
+        <div class="app-brand">
+          <div class="app-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.38a1.5 1.5 0 0 1 1.06.44L11.5 7h8A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-11z" fill="currentColor" opacity="0.2" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M13 10.2 9.8 14h2.5l-.6 3 3.2-3.8h-2.5l.6-3z" fill="currentColor"/>
+            </svg>
           </div>
-          <p class="brand-subtitle">Cepat &middot; Tangkas &middot; Kompresi &amp; Konversi Format File</p>
+          <span class="app-title">Celeris</span>
+          <span class="version-tag" id="versionPill">v2.3.0</span>
+        </div>
+
+        <div class="toolbar-divider" aria-hidden="true"></div>
+
+        <div class="command-group">
+          <button class="cmd-btn cmd-btn-accent" id="btnPickFiles" type="button" title="Tambahkan satu atau beberapa file">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7l-5-5z" stroke-linejoin="round"/>
+              <path d="M14 2v5h5M12 11v6M9 14h6" stroke-linecap="round"/>
+            </svg>
+            <span>Tambah File</span>
+          </button>
+
+          <button class="cmd-btn" id="btnPickFolder" type="button" title="Tambahkan semua file di dalam folder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" stroke-linejoin="round"/>
+            </svg>
+            <span>Tambah Folder</span>
+          </button>
+        </div>
+
+        <div class="toolbar-divider" aria-hidden="true"></div>
+
+        <div class="command-group">
+          <button class="cmd-btn" id="btnClearAll" type="button" disabled title="Bersihkan seluruh daftar antrean">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 6h18M8 6V4h8v2M6 6l1 14a1.5 1.5 0 0 0 1.5 1.4h7A1.5 1.5 0 0 0 17 20l1-14" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Bersihkan</span>
+          </button>
+
+          <button class="cmd-btn hidden" id="btnOpenOutput" type="button" title="Buka folder penyimpanan hasil terakhir">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M5 19a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1M5 19h14a2 2 0 0 0 2-2l1-5H7l-2 7z" stroke-linejoin="round"/>
+            </svg>
+            <span>Buka Hasil</span>
+          </button>
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <div class="live-stat-pill" id="headerStats">0 file &middot; 0 B</div>
-        <button class="icon-btn update-check-btn" id="btnCheckUpdate" type="button" title="Cek Pembaruan Aplikasi" aria-label="Cek Pembaruan">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="command-bar-right">
+        <button class="cmd-btn cmd-icon-only update-check-btn" id="btnCheckUpdate" type="button" title="Cek Pembaruan Aplikasi" aria-label="Cek Pembaruan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M3 3v5h5" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" stroke-linecap="round" stroke-linejoin="round" />
@@ -35,42 +69,43 @@
           </svg>
           <span class="update-dot hidden" id="updateDot" aria-hidden="true"></span>
         </button>
-        <button class="icon-btn" id="themeToggle" title="Ganti Mode Gelap / Terang" aria-label="Ganti Tema">
-          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+
+        <button class="cmd-btn cmd-icon-only" id="themeToggle" type="button" title="Ganti Tema Terang / Gelap" aria-label="Ganti Tema">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" stroke-linecap="round"></path>
           </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" stroke-linejoin="round"></path>
           </svg>
         </button>
       </div>
     </header>
 
-    <section class="update-banner hidden" id="updateBanner" aria-live="polite">
-      <div class="update-banner-inner">
-        <div class="update-banner-icon" aria-hidden="true">
+    <section class="infobar hidden" id="updateBanner" aria-live="polite">
+      <div class="infobar-inner">
+        <div class="infobar-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 3v12m0 0l-4-4m4 4l4-4" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M4 17v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1" stroke-linecap="round" />
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 8v5m0 0-2.5-2.5M12 13l2.5-2.5M9 16h6" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-        <div class="update-banner-copy">
-          <div class="update-banner-title-row">
+        <div class="infobar-copy">
+          <div class="infobar-title-row">
             <strong id="updateBannerTitle">Pembaruan tersedia</strong>
-            <span class="update-size-pill hidden" id="updateSizePill"></span>
+            <span class="infobar-size-tag hidden" id="updateSizePill"></span>
           </div>
-          <p class="update-banner-sub" id="updateBannerSub">Klik Update &amp; Restart untuk memperbarui aplikasi secara otomatis.</p>
-          <div class="update-progress-track hidden" id="updateProgressTrack">
-            <div class="update-progress-fill" id="updateProgressFill"></div>
+          <p class="infobar-sub" id="updateBannerSub">Klik Update &amp; Restart untuk memperbarui aplikasi secara otomatis.</p>
+          <div class="infobar-progress-track hidden" id="updateProgressTrack">
+            <div class="infobar-progress-fill" id="updateProgressFill"></div>
           </div>
         </div>
-        <div class="update-banner-actions">
-          <button class="btn btn-ghost btn-sm" id="btnReleaseNotes" type="button">Catatan Rilis</button>
-          <button class="btn btn-primary btn-sm" id="btnUpdateNow" type="button">Update &amp; Restart</button>
-          <button class="btn btn-danger btn-sm hidden" id="btnCancelUpdate" type="button">Batal</button>
-          <button class="icon-btn icon-btn-sm" id="btnDismissUpdate" type="button" title="Tutup sementara" aria-label="Tutup banner pembaruan">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div class="infobar-actions">
+          <button class="win-btn win-btn-subtle win-btn-sm" id="btnReleaseNotes" type="button">Catatan Rilis</button>
+          <button class="win-btn win-btn-primary win-btn-sm" id="btnUpdateNow" type="button">Update &amp; Restart</button>
+          <button class="win-btn win-btn-danger win-btn-sm hidden" id="btnCancelUpdate" type="button">Batal</button>
+          <button class="cmd-btn cmd-icon-only cmd-icon-sm" id="btnDismissUpdate" type="button" title="Tutup sementara" aria-label="Tutup banner pembaruan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
             </svg>
           </button>
@@ -78,162 +113,172 @@
       </div>
     </section>
 
-    <main class="workspace">
-      <section class="dropzone" id="dropzone" tabindex="0">
-        <div class="dropzone-glow" aria-hidden="true"></div>
-        <div class="dropzone-content">
-          <div class="dropzone-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M12 3v12m0 0l-4-4m4 4l4-4" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M4 17v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1" stroke-linecap="round" />
-            </svg>
-          </div>
-          <div class="dropzone-copy">
-            <h2>Seret &amp; lepas file atau folder ke sini</h2>
-            <p>Mendukung <strong>Gambar</strong> (JPG, PNG, WebP, AVIF, BMP, TIFF, GIF, ICO), <strong>PDF</strong>, <strong>Office</strong>, serta <strong>ubah tipe file</strong></p>
-          </div>
-          <div class="dropzone-buttons">
-            <button class="btn btn-primary" id="btnPickFiles" type="button">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
-              Tambah File
-            </button>
-            <button class="btn btn-secondary" id="btnPickFolder" type="button">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
-              Tambah Folder
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section class="controls-card" id="controlsCard">
-        <div class="control-group">
-          <div class="control-label-row">
-            <span class="control-label">Level Kompresi</span>
-            <span class="control-hint" id="presetHint">Keseimbangan terbaik antara ukuran kecil &amp; kejernihan</span>
-          </div>
-          <div class="segmented" id="presetSegmented" role="radiogroup" aria-label="Level Kompresi">
-            <button class="seg-btn" type="button" data-preset="original">Asli</button>
-            <button class="seg-btn" type="button" data-preset="light">Ringan</button>
-            <button class="seg-btn active" type="button" data-preset="balanced">Seimbang</button>
-            <button class="seg-btn" type="button" data-preset="maximum">Maksimal</button>
-          </div>
+    <div class="explorer-body">
+      <aside class="settings-pane" id="controlsCard" aria-label="Pengaturan Kompresi">
+        <div class="pane-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" stroke-linecap="round"/>
+          </svg>
+          <span>Pengaturan</span>
         </div>
 
-        <div class="control-group">
-          <div class="control-label-row">
-            <span class="control-label">Target Ukuran Maksimal</span>
-            <label class="switch">
-              <input type="checkbox" id="targetToggle" />
-              <span class="switch-track"></span>
-              <span class="switch-label">Aktifkan</span>
-            </label>
-          </div>
-          <div class="target-row">
-            <div class="input-combo" id="targetInputGroup">
-              <input type="number" id="targetValue" min="1" step="any" value="500" disabled />
-              <div class="unit-toggle" role="group" aria-label="Satuan Ukuran">
-                <button type="button" class="unit-btn active" data-unit="KB" disabled>KB</button>
-                <button type="button" class="unit-btn" data-unit="MB" disabled>MB</button>
+        <div class="pane-scroll">
+          <section class="setting-section">
+            <div class="setting-label-row">
+              <span class="setting-label">Level Kompresi</span>
+            </div>
+            <div class="segmented-grid" id="presetSegmented" role="radiogroup" aria-label="Level Kompresi">
+              <button class="seg-btn" type="button" data-preset="original">Asli</button>
+              <button class="seg-btn" type="button" data-preset="light">Ringan</button>
+              <button class="seg-btn active" type="button" data-preset="balanced">Seimbang</button>
+              <button class="seg-btn" type="button" data-preset="maximum">Maksimal</button>
+            </div>
+            <p class="setting-hint" id="presetHint">Keseimbangan terbaik antara ukuran kecil &amp; kejernihan</p>
+          </section>
+
+          <section class="setting-section">
+            <div class="setting-label-row">
+              <span class="setting-label">Target Ukuran Maksimal</span>
+              <label class="win-switch">
+                <input type="checkbox" id="targetToggle" />
+                <span class="win-switch-track"></span>
+              </label>
+            </div>
+
+            <div class="target-input-row">
+              <div class="win-input-group" id="targetInputGroup">
+                <input type="number" id="targetValue" min="1" step="any" value="500" disabled aria-label="Nilai target ukuran" />
+                <div class="unit-toggle" role="group" aria-label="Satuan Ukuran">
+                  <button type="button" class="unit-btn active" data-unit="KB" disabled>KB</button>
+                  <button type="button" class="unit-btn" data-unit="MB" disabled>MB</button>
+                </div>
               </div>
             </div>
-            <div class="chip-row">
+
+            <div class="quick-target-grid">
               <button type="button" class="chip" data-quick-value="200" data-quick-unit="KB">200 KB</button>
               <button type="button" class="chip" data-quick-value="500" data-quick-unit="KB">500 KB</button>
               <button type="button" class="chip" data-quick-value="1" data-quick-unit="MB">1 MB</button>
               <button type="button" class="chip" data-quick-value="2" data-quick-unit="MB">2 MB</button>
             </div>
-          </div>
-        </div>
+          </section>
 
-        <div class="control-group control-group-wide">
-          <div class="convert-block">
-            <div class="control-label-row">
-              <span class="control-label">Ubah Format File (Gambar &amp; PDF)</span>
-              <span class="control-hint" id="targetFormatHint">Tetap sesuai tipe file asli</span>
+          <section class="setting-section">
+            <div class="setting-label-row">
+              <span class="setting-label">Ubah Format (Gambar &amp; PDF)</span>
             </div>
-            <div class="format-picker-row">
-              <div class="segmented segmented-sm" id="targetFormatSegmented" role="radiogroup" aria-label="Ubah Format File">
-                <button class="seg-btn active" type="button" data-target-format="original">Asli</button>
-                <button class="seg-btn" type="button" data-target-format="jpg">JPG</button>
-                <button class="seg-btn" type="button" data-target-format="png">PNG</button>
-                <button class="seg-btn" type="button" data-target-format="webp">WebP</button>
-                <button class="seg-btn" type="button" data-target-format="pdf">PDF</button>
-              </div>
-              <select class="format-select" id="extraFormatSelect" aria-label="Format file lainnya">
-                <option value="">Format lainnya...</option>
-                <option value="avif">AVIF</option>
-                <option value="bmp">BMP</option>
-                <option value="tiff">TIFF</option>
-                <option value="gif">GIF</option>
-                <option value="ico">ICO</option>
-              </select>
+            <div class="format-seg-grid" id="targetFormatSegmented" role="radiogroup" aria-label="Ubah Format File">
+              <button class="seg-btn active" type="button" data-target-format="original">Asli</button>
+              <button class="seg-btn" type="button" data-target-format="jpg">JPG</button>
+              <button class="seg-btn" type="button" data-target-format="png">PNG</button>
+              <button class="seg-btn" type="button" data-target-format="webp">WebP</button>
+              <button class="seg-btn" type="button" data-target-format="pdf">PDF</button>
             </div>
-          </div>
-        </div>
+            <select class="win-select" id="extraFormatSelect" aria-label="Format file lainnya">
+              <option value="">Format gambar lainnya...</option>
+              <option value="avif">AVIF</option>
+              <option value="bmp">BMP</option>
+              <option value="tiff">TIFF</option>
+              <option value="gif">GIF</option>
+              <option value="ico">ICO</option>
+            </select>
+            <p class="setting-hint" id="targetFormatHint">Tetap sesuai tipe file asli</p>
+          </section>
 
-        <div class="control-group control-group-wide">
-          <div class="sub-row">
-            <div class="output-block">
-              <span class="control-label">Lokasi Simpan</span>
-              <div class="output-controls">
-                <div class="segmented segmented-sm" id="outputSegmented">
-                  <button class="seg-btn active" type="button" data-output="same">Folder sama</button>
-                  <button class="seg-btn" type="button" data-output="custom">Folder khusus</button>
-                </div>
-                <div class="custom-dir-box hidden" id="customDirBox">
-                  <input type="text" id="outputDirInput" placeholder="Pilih folder tujuan..." readonly />
-                  <button class="btn btn-secondary btn-sm" id="btnPickOutput" type="button">Pilih</button>
-                </div>
-              </div>
+          <section class="setting-section">
+            <div class="setting-label-row">
+              <span class="setting-label">Lokasi Simpan</span>
             </div>
-
-            <div class="format-block">
-              <span class="control-label">Format File Umum</span>
-              <div class="segmented segmented-sm" id="archiveSegmented">
-                <button class="seg-btn active" type="button" data-archive="zip">ZIP (Windows)</button>
-                <button class="seg-btn" type="button" data-archive="zst">ZSTD (.zst)</button>
-              </div>
+            <div class="segmented-2col" id="outputSegmented">
+              <button class="seg-btn active" type="button" data-output="same">Folder sama</button>
+              <button class="seg-btn" type="button" data-output="custom">Folder khusus</button>
             </div>
-          </div>
-        </div>
-      </section>
+            <div class="custom-dir-box hidden" id="customDirBox">
+              <input type="text" id="outputDirInput" placeholder="Pilih folder tujuan..." readonly />
+              <button class="win-btn win-btn-standard win-btn-sm" id="btnPickOutput" type="button">Pilih...</button>
+            </div>
+          </section>
 
-      <section class="queue-section">
-        <div class="queue-header">
-          <div class="queue-title-wrap">
-            <h3>Daftar Antrean</h3>
-            <span class="queue-badge" id="queueBadge">0</span>
-          </div>
-          <button class="btn btn-ghost btn-sm" id="btnClearAll" type="button" disabled>Bersihkan Semua</button>
+          <section class="setting-section">
+            <div class="setting-label-row">
+              <span class="setting-label">Format Arsip (File Umum)</span>
+            </div>
+            <div class="segmented-2col" id="archiveSegmented">
+              <button class="seg-btn active" type="button" data-archive="zip">ZIP (Windows)</button>
+              <button class="seg-btn" type="button" data-archive="zst">ZSTD (.zst)</button>
+            </div>
+          </section>
         </div>
+      </aside>
 
-        <div class="file-list" id="fileList">
-          <div class="empty-state" id="emptyState">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M9 12h6m-6 4h6M7 4h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" stroke-linecap="round" stroke-linejoin="round" />
+      <main class="explorer-main" id="dropzone" tabindex="0">
+        <div class="address-bar">
+          <div class="breadcrumb">
+            <svg class="folder-glyph" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.38a1.5 1.5 0 0 1 1.06.44L11.5 7h8A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-11z"/>
             </svg>
-            <p>Belum ada file di antrean. Seret file ke atas atau klik <strong>Tambah File</strong>.</p>
+            <span class="breadcrumb-root">Celeris</span>
+            <span class="breadcrumb-sep" aria-hidden="true">&rsaquo;</span>
+            <span class="breadcrumb-current">Daftar Antrean</span>
+            <span class="queue-count-badge" id="queueBadge">0</span>
+          </div>
+          <div class="address-meta" id="headerStats">0 file &middot; 0 B</div>
+        </div>
+
+        <div class="details-header" role="row">
+          <div class="col-name">Nama</div>
+          <div class="col-format">Format Hasil</div>
+          <div class="col-size">Ukuran Asli</div>
+          <div class="col-result">Hasil</div>
+          <div class="col-status">Status</div>
+          <div class="col-actions" aria-label="Aksi"></div>
+        </div>
+
+        <div class="details-list" id="fileList" role="rowgroup">
+          <div class="empty-folder-state" id="emptyState">
+            <div class="empty-folder-illustration" aria-hidden="true">
+              <svg viewBox="0 0 64 56" fill="none">
+                <path d="M4 13a5 5 0 0 1 5-5h14.2a4 4 0 0 1 2.83 1.17L30 13h25a5 5 0 0 1 5 5v29a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V13z" fill="var(--folder-back)"/>
+                <path d="M4 20a4 4 0 0 1 4-4h48a4 4 0 0 1 4 4v27a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V20z" fill="var(--folder-front)"/>
+                <path d="M32 25v14m0-14-5 5m5-5 5 5" stroke="var(--folder-arrow)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h2>Folder antrean masih kosong</h2>
+            <p>Seret dan lepas file atau folder ke area ini, atau pilih lewat tombol di bawah.</p>
+            <p class="empty-formats">Mendukung Gambar (JPG, PNG, WebP, AVIF, BMP, TIFF, GIF, ICO), PDF, Office (DOCX, XLSX, PPTX), dan Arsip.</p>
+            <div class="empty-actions">
+              <button class="win-btn win-btn-primary" id="btnEmptyPickFiles" type="button">Pilih File...</button>
+              <button class="win-btn win-btn-standard" id="btnEmptyPickFolder" type="button">Pilih Folder...</button>
+            </div>
           </div>
         </div>
-      </section>
-    </main>
 
-    <footer class="footer">
+        <div class="drop-overlay" aria-hidden="true">
+          <div class="drop-overlay-card">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 17v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1" stroke-linecap="round"/>
+            </svg>
+            <span>Lepaskan file atau folder untuk menambahkan ke antrean</span>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <footer class="status-bar">
       <div class="overall-progress-track">
         <div class="overall-progress-fill" id="overallProgress"></div>
       </div>
-      <div class="footer-inner">
-        <div class="footer-summary" id="footerSummary">
-          Siap memperkecil file dengan cepat.
+      <div class="status-bar-inner">
+        <div class="status-text" id="footerSummary">
+          Siap — tambahkan file untuk mulai mengompresi atau mengubah format.
         </div>
-        <div class="footer-actions">
-          <button class="btn btn-secondary hidden" id="btnOpenOutput" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1M5 19h14a2 2 0 0 0 2-2l1-5H7l-2 7z"/></svg>
-            Buka Folder Hasil
-          </button>
-          <button class="btn btn-danger hidden" id="btnCancel" type="button">Batal</button>
-          <button class="btn btn-cta" id="btnStart" type="button" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke-linejoin="round"/></svg>
+        <div class="status-actions">
+          <button class="win-btn win-btn-danger hidden" id="btnCancel" type="button">Batal</button>
+          <button class="win-btn win-btn-primary" id="btnStart" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 5v14l11-7-11-7z" fill="currentColor" stroke="none"/>
+            </svg>
             <span id="btnStartLabel">Kompres Semua</span>
           </button>
         </div>

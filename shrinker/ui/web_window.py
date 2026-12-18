@@ -33,7 +33,7 @@ def launch_app(initial_files: Iterable[Path] = ()) -> None:
         width=WINDOW_WIDTH,
         height=WINDOW_HEIGHT,
         min_size=(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT),
-        background_color="#0B1120",
+        background_color="#F3F3F3",
     )
     if window is None:
         return

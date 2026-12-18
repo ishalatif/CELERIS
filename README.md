@@ -2,7 +2,8 @@
 
 **Cepat · Tangkas · Elegan** — Aplikasi desktop Windows ringan dan modern untuk memperkecil ukuran berbagai jenis file secara pintar.
 
-[![Download Celeris v2.2.0](https://img.shields.io/badge/Download-Celeris%20Setup%20v2.2.0%20(Windows)-6366F1?style=for-the-badge&logo=windows)](https://github.com/ishalatif/CELERIS/releases/latest)
+[![Download Celeris v2.3.0](https://img.shields.io/badge/Download-Celeris%20Setup%20v2.3.0%20(Windows)-0067C0?style=for-the-badge&logo=windows)](https://github.com/ishalatif/CELERIS/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/ishalatif/CELERIS/total?style=for-the-badge&color=0F7B0F)](https://github.com/ishalatif/CELERIS/releases)
 
 ---
 
@@ -11,7 +12,7 @@
 Tidak perlu meng-install Python atau library tambahan apapun:
 
 1. Buka halaman [**Releases**](https://github.com/ishalatif/CELERIS/releases/latest).
-2. Unduh file **`Celeris-Setup-2.2.0.exe`**.
+2. Unduh file **`Celeris-Setup-2.3.0.exe`**.
 3. Klik ganda file installer tersebut, lalu klik **Next → Install**.
    - *(Jika Windows SmartScreen muncul karena installer belum bertanda tangan digital komersial, klik **More info → Run anyway**).*
    - *(Jika sebelumnya sudah terpasang versi lama, **tidak perlu uninstall** — installer otomatis menimpa dengan versi terbaru).*

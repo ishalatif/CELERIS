@@ -89,6 +89,8 @@
     dom.dropzone = document.getElementById("dropzone");
     dom.btnPickFiles = document.getElementById("btnPickFiles");
     dom.btnPickFolder = document.getElementById("btnPickFolder");
+    dom.btnEmptyPickFiles = document.getElementById("btnEmptyPickFiles");
+    dom.btnEmptyPickFolder = document.getElementById("btnEmptyPickFolder");
     dom.presetSegmented = document.getElementById("presetSegmented");
     dom.presetHint = document.getElementById("presetHint");
     dom.targetToggle = document.getElementById("targetToggle");
@@ -143,6 +145,8 @@
     dom.dropzone.addEventListener("click", handleDropzoneClick);
     dom.btnPickFiles.addEventListener("click", handlePickFiles);
     dom.btnPickFolder.addEventListener("click", handlePickFolder);
+    dom.btnEmptyPickFiles.addEventListener("click", handlePickFiles);
+    dom.btnEmptyPickFolder.addEventListener("click", handlePickFolder);
     dom.btnPickOutput.addEventListener("click", handlePickOutputFolder);
     dom.btnClearAll.addEventListener("click", handleClearAll);
     dom.btnStart.addEventListener("click", handleStartCompression);
@@ -235,7 +239,8 @@
   }
 
   function handleDropzoneClick(event) {
-    if (state.isRunning || event.target.closest("button")) return;
+    if (state.isRunning || state.files.length > 0) return;
+    if (event.target.closest("button, select, input, .address-bar, .details-header")) return;
     handlePickFiles();
   }
 
@@ -524,6 +529,7 @@
     if (!btn || state.isRunning) return;
     state.archiveFormat = btn.dataset.archive;
     activateSegment(dom.archiveSegmented, btn);
+    renderFileList();
   }
 
   function syncTargetControls() {
@@ -642,65 +648,75 @@
     }
 
     const fragment = document.createDocumentFragment();
-    state.files.forEach((file) => fragment.appendChild(createFileCard(file)));
+    state.files.forEach((file) => fragment.appendChild(createExplorerFileRow(file)));
     dom.fileList.appendChild(fragment);
   }
 
-  function createFileCard(file) {
-    const card = document.createElement("div");
-    card.className = `file-card status-${file.status}`;
+  function createExplorerFileRow(file) {
+    const row = document.createElement("div");
+    row.className = `file-row status-${file.status}`;
+    row.setAttribute("role", "row");
+
+    row.append(
+      buildNameCell(file),
+      buildFormatCell(file),
+      buildSizeCell(file),
+      buildResultCell(file),
+      buildStatusCell(file),
+      buildFileActions(file)
+    );
+    return row;
+  }
+
+  function buildNameCell(file) {
+    const cell = document.createElement("div");
+    cell.className = "file-cell-name";
 
     const badge = document.createElement("div");
-    badge.className = `type-badge type-${file.categoryCode}`;
+    badge.className = `file-icon-box type-${file.categoryCode}`;
     badge.textContent = file.categoryCode;
 
-    const meta = document.createElement("div");
-    meta.className = "file-meta";
-    const nameRow = document.createElement("div");
-    nameRow.className = "file-name-row";
+    const stack = document.createElement("div");
+    stack.className = "file-name-stack";
 
     const nameEl = document.createElement("div");
     nameEl.className = "file-name";
     nameEl.textContent = file.name;
     nameEl.title = file.path;
-    nameRow.appendChild(nameEl);
-
-    const formatControl = buildCardFormatControl(file);
-    if (formatControl) {
-      nameRow.appendChild(formatControl);
-    }
 
     const subEl = document.createElement("div");
-    subEl.className = "file-sub";
-    const dot = document.createElement("span");
-    dot.className = "status-dot";
-    const detail = document.createElement("span");
-    const outputSuffix = file.converted && file.outputName ? ` · ${file.outputName}` : "";
-    detail.textContent = `${file.category} · ${file.detail}${outputSuffix}`;
-    subEl.append(dot, detail);
-    meta.append(nameRow, subEl);
+    subEl.className = "file-subpath";
+    subEl.textContent = formatRowSubtitle(file);
+    subEl.title = subEl.textContent;
 
-    const metrics = buildFileMetrics(file);
-    const actions = buildFileActions(file);
-
-    card.append(badge, meta, metrics, actions);
-    return card;
+    stack.append(nameEl, subEl);
+    cell.append(badge, stack);
+    return cell;
   }
 
-  function buildCardFormatControl(file) {
+  function formatRowSubtitle(file) {
+    if (file.status === "failed" && file.detail) {
+      return file.detail;
+    }
+    if (file.outputName) {
+      return `Hasil: ${file.outputName}`;
+    }
+    return `${file.category} · .${(file.extension || "file").toUpperCase()}`;
+  }
+
+  function buildFormatCell(file) {
+    const cell = document.createElement("div");
+    cell.className = "file-cell-format";
     const formatMap = getFormatMapForCategory(file.categoryCode);
-    if (!formatMap) return null;
-
-    const wrap = document.createElement("div");
-    wrap.className = "card-format-wrap";
-
-    const arrow = document.createElement("span");
-    arrow.className = "card-format-arrow";
-    arrow.textContent = "→";
-
-    const select = createCardFormatSelect(file, formatMap);
-    wrap.append(arrow, select);
-    return wrap;
+    if (formatMap) {
+      cell.appendChild(createCardFormatSelect(file, formatMap));
+      return cell;
+    }
+    const label = document.createElement("span");
+    label.className = "format-static-label";
+    label.textContent = file.categoryCode === "DOC" ? "Office (Asli)" : state.archiveFormat.toUpperCase();
+    cell.appendChild(label);
+    return cell;
   }
 
   function createCardFormatSelect(file, formatMap) {
@@ -749,53 +765,87 @@
     return null;
   }
 
-  function buildFileMetrics(file) {
-    const wrapper = document.createElement("div");
-    wrapper.className = "file-metrics";
+  function buildSizeCell(file) {
+    const cell = document.createElement("div");
+    cell.className = "file-cell-size";
+    cell.textContent = file.originalLabel;
+    return cell;
+  }
+
+  function buildResultCell(file) {
+    const cell = document.createElement("div");
+    cell.className = "file-cell-result";
+
+    if (file.status === "failed") {
+      cell.appendChild(createSavingsPill("Gagal", "error"));
+      return cell;
+    }
+
+    if (!file.compressedLabel) {
+      const dash = document.createElement("span");
+      dash.className = "result-placeholder";
+      dash.textContent = "—";
+      cell.appendChild(dash);
+      return cell;
+    }
+
+    const sizeEl = document.createElement("span");
+    sizeEl.className = "result-size";
+    sizeEl.textContent = file.compressedLabel;
+    cell.appendChild(sizeEl);
+
+    if (file.savingsPercent > 0) {
+      cell.appendChild(createSavingsPill(`-${file.savingsPercent}%`, ""));
+    } else if (file.converted && file.outputExtension) {
+      cell.appendChild(createSavingsPill(file.outputExtension.toUpperCase(), "converted"));
+    } else {
+      cell.appendChild(createSavingsPill("0%", "neutral"));
+    }
+    return cell;
+  }
+
+  function createSavingsPill(text, modifier) {
+    const pill = document.createElement("span");
+    pill.className = modifier ? `savings-pill ${modifier}` : "savings-pill";
+    pill.textContent = text;
+    return pill;
+  }
+
+  function buildStatusCell(file) {
+    const cell = document.createElement("div");
+    cell.className = "file-cell-status";
 
     const line = document.createElement("div");
-    line.className = "size-line";
+    line.className = "status-line";
 
-    const sizeSpan = document.createElement("span");
-    if (file.compressedLabel) {
-      sizeSpan.innerHTML = `${escapeHtml(file.originalLabel)} <span class="size-arrow">→</span> <span class="size-after">${escapeHtml(file.compressedLabel)}</span>`;
-    } else {
-      sizeSpan.textContent = file.originalLabel;
-    }
-    line.appendChild(sizeSpan);
+    const dot = document.createElement("span");
+    dot.className = "status-dot";
 
-    if (file.status === "success" || file.status === "optimal" || file.status === "failed") {
-      const pill = document.createElement("span");
-      if (file.status === "failed") {
-        pill.className = "savings-pill error";
-        pill.textContent = "Gagal";
-      } else if (file.savingsPercent > 0) {
-        pill.className = "savings-pill";
-        pill.textContent = `-${file.savingsPercent}%`;
-      } else if (file.converted && file.outputExtension) {
-        pill.className = "savings-pill converted";
-        pill.textContent = `→ ${file.outputExtension.toUpperCase()}`;
-      } else {
-        pill.className = "savings-pill neutral";
-        pill.textContent = "0%";
-      }
-      line.appendChild(pill);
+    const label = document.createElement("span");
+    label.textContent = formatStatusLabel(file);
+    label.title = file.detail || label.textContent;
+
+    line.append(dot, label);
+    cell.appendChild(line);
+
+    if (file.status === "running") {
+      const track = document.createElement("div");
+      track.className = "row-progress";
+      const fill = document.createElement("div");
+      fill.className = "row-progress-fill";
+      track.appendChild(fill);
+      cell.appendChild(track);
     }
 
-    const bar = document.createElement("div");
-    bar.className = "mini-bar";
-    const fill = document.createElement("div");
-    fill.className = "mini-bar-fill";
-    if (file.status === "success") {
-      const barWidth = file.savingsPercent > 0 ? Math.max(8, Math.min(100, file.savingsPercent)) : 100;
-      fill.style.width = `${barWidth}%`;
-    } else if (file.status === "optimal") {
-      fill.style.width = "100%";
-    }
-    bar.appendChild(fill);
+    return cell;
+  }
 
-    wrapper.append(line, bar);
-    return wrapper;
+  function formatStatusLabel(file) {
+    if (file.status === "running") return "Memproses...";
+    if (file.status === "success") return file.converted ? "Terkonversi" : "Selesai";
+    if (file.status === "optimal") return "Sudah optimal";
+    if (file.status === "failed") return "Gagal";
+    return "Siap";
   }
 
   function buildFileActions(file) {
@@ -827,8 +877,8 @@
   }
 
   function toggleTheme() {
-    const current = document.documentElement.getAttribute("data-theme") || "dark";
-    const next = current === "dark" ? "light" : "dark";
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    const next = current === "light" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem(THEME_STORAGE_KEY, next);
   }
@@ -853,12 +903,6 @@
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
     return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-  }
-
-  function escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text;
-    return div.innerHTML;
   }
 
   async function checkUpdatesSilently() {
