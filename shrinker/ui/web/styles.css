@@ -685,6 +685,45 @@ body {
   outline: none;
 }
 
+.suffix-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.suffix-label,
+.setting-sub-label {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.win-text-input {
+  width: 110px;
+  height: 27px;
+  padding: 0 8px;
+  border: 1px solid var(--win-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--win-control);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.win-text-input:focus {
+  border-color: var(--accent);
+}
+
+.win-text-input:disabled {
+  opacity: 0.45;
+}
+
+.setting-toggle-row {
+  margin-top: 4px;
+}
+
 /* ===== Right Main Area: Windows Explorer Details View ===== */
 .explorer-main {
   flex: 1;
@@ -760,14 +799,14 @@ body {
 .file-row {
   display: grid;
   grid-template-columns:
-    minmax(200px, 1.9fr)
-    118px
-    88px
-    130px
+    minmax(185px, 1.8fr)
     112px
-    64px;
+    82px
+    126px
+    102px
+    122px;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 0 14px;
 }
 
@@ -1056,8 +1095,8 @@ body {
 }
 
 .card-action-btn {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--radius-control);
   border: 1px solid transparent;
   background: transparent;
@@ -1298,6 +1337,124 @@ body {
 
 .hidden {
   display: none !important;
+}
+
+/* ===== Windows ContentDialog (Before / After Preview) ===== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 90;
+}
+
+.win-dialog {
+  width: min(860px, 94vw);
+  max-height: 86vh;
+  background: var(--win-content);
+  border: 1px solid var(--win-border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-popup);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.win-dialog-header {
+  padding: 12px 16px;
+  background: var(--win-toolbar);
+  border-bottom: 1px solid var(--win-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.win-dialog-title-wrap {
+  min-width: 0;
+}
+
+.win-dialog-title-wrap h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.win-dialog-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.win-dialog-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.preview-pane {
+  border: 1px solid var(--win-border);
+  border-radius: var(--radius-control);
+  background: var(--win-sidebar);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.preview-pane-header {
+  padding: 7px 10px;
+  background: var(--win-toolbar);
+  border-bottom: 1px solid var(--win-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.preview-meta {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.preview-stage {
+  height: 340px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--win-content);
+}
+
+.preview-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 2px;
+  border: 1px solid var(--win-border);
+}
+
+.win-dialog-footer {
+  padding: 10px 16px;
+  background: var(--win-toolbar);
+  border-top: 1px solid var(--win-border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* ===== Notification Toasts ===== */

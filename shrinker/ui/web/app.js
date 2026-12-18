@@ -34,6 +34,7 @@
   };
 
   const THEME_STORAGE_KEY = "celeris_theme";
+  const SETTINGS_STORAGE_KEY = "celeris_settings_v1";
   const TOAST_LIFETIME_MS = 3200;
   const AUTO_UPDATE_CHECK_DELAY_MS = 1500;
 
@@ -47,7 +48,10 @@
     fileFormatOverrides: {},
     outputMode: "same",
     archiveFormat: "zip",
+    suffix: "_kecil",
+    includeSubfolders: true,
     lastOutputDir: "",
+    previewOutputPath: "",
     update: {
       isChecking: false,
       isManualCheck: false,
@@ -65,7 +69,9 @@
   function initializeApp() {
     cacheDomReferences();
     restoreSavedTheme();
+    restoreSavedSettings();
     bindUiEvents();
+    bindKeyboardShortcuts();
     bindWindowDragEffects();
     waitForPywebviewApi();
   }
@@ -104,8 +110,11 @@
     dom.customDirBox = document.getElementById("customDirBox");
     dom.outputDirInput = document.getElementById("outputDirInput");
     dom.btnPickOutput = document.getElementById("btnPickOutput");
+    dom.suffixInput = document.getElementById("suffixInput");
     dom.archiveSegmented = document.getElementById("archiveSegmented");
+    dom.subfolderToggle = document.getElementById("subfolderToggle");
     dom.queueBadge = document.getElementById("queueBadge");
+    dom.btnMergePdf = document.getElementById("btnMergePdf");
     dom.btnClearAll = document.getElementById("btnClearAll");
     dom.fileList = document.getElementById("fileList");
     dom.emptyState = document.getElementById("emptyState");
@@ -115,6 +124,16 @@
     dom.btnCancel = document.getElementById("btnCancel");
     dom.btnStart = document.getElementById("btnStart");
     dom.btnStartLabel = document.getElementById("btnStartLabel");
+    dom.previewModal = document.getElementById("previewModal");
+    dom.previewModalTitle = document.getElementById("previewModalTitle");
+    dom.previewModalSub = document.getElementById("previewModalSub");
+    dom.previewBeforeMeta = document.getElementById("previewBeforeMeta");
+    dom.previewAfterMeta = document.getElementById("previewAfterMeta");
+    dom.previewBeforeImg = document.getElementById("previewBeforeImg");
+    dom.previewAfterImg = document.getElementById("previewAfterImg");
+    dom.btnClosePreview = document.getElementById("btnClosePreview");
+    dom.btnPreviewReveal = document.getElementById("btnPreviewReveal");
+    dom.btnPreviewDone = document.getElementById("btnPreviewDone");
     dom.toastContainer = document.getElementById("toastContainer");
   }
 
@@ -131,6 +150,7 @@
     dom.versionPill.textContent = `v${initial.appVersion}`;
     state.files = initial.files || [];
     state.lastOutputDir = initial.lastOutputDir || "";
+    await syncFolderScanModeToBackend();
     renderAll();
     window.setTimeout(checkUpdatesSilently, AUTO_UPDATE_CHECK_DELAY_MS);
   }
@@ -148,6 +168,7 @@
     dom.btnEmptyPickFiles.addEventListener("click", handlePickFiles);
     dom.btnEmptyPickFolder.addEventListener("click", handlePickFolder);
     dom.btnPickOutput.addEventListener("click", handlePickOutputFolder);
+    dom.btnMergePdf.addEventListener("click", handleMergeToPdf);
     dom.btnClearAll.addEventListener("click", handleClearAll);
     dom.btnStart.addEventListener("click", handleStartCompression);
     dom.btnCancel.addEventListener("click", handleCancelCompression);
@@ -158,7 +179,17 @@
     dom.extraFormatSelect.addEventListener("change", handleExtraFormatChange);
     dom.outputSegmented.addEventListener("click", handleOutputModeClick);
     dom.archiveSegmented.addEventListener("click", handleArchiveClick);
-    dom.targetToggle.addEventListener("change", syncTargetControls);
+    dom.targetToggle.addEventListener("change", handleTargetToggleChange);
+    dom.targetValue.addEventListener("input", persistSettings);
+    dom.suffixInput.addEventListener("input", handleSuffixChange);
+    dom.subfolderToggle.addEventListener("change", handleSubfolderToggleChange);
+
+    dom.btnClosePreview.addEventListener("click", closePreviewModal);
+    dom.btnPreviewDone.addEventListener("click", closePreviewModal);
+    dom.btnPreviewReveal.addEventListener("click", handlePreviewReveal);
+    dom.previewModal.addEventListener("click", (event) => {
+      if (event.target === dom.previewModal) closePreviewModal();
+    });
 
     dom.unitButtons.forEach((button) => {
       button.addEventListener("click", () => selectTargetUnit(button.dataset.unit));
@@ -211,6 +242,14 @@
     }
     if (eventName === "batch_done") {
       handleBatchDone(payload);
+      return;
+    }
+    if (eventName === "merge_done") {
+      handleMergeDone(payload);
+      return;
+    }
+    if (eventName === "split_done") {
+      handleSplitDone(payload);
       return;
     }
     if (eventName === "update_checked") {
@@ -290,6 +329,7 @@
       }
       if (response && response.path) {
         dom.outputDirInput.value = response.path;
+        persistSettings();
       }
     } catch (error) {
       showToast(`Gagal memilih folder output: ${error.message || error}`, "error");
@@ -463,6 +503,7 @@
       outputMode: state.outputMode,
       outputDir: dom.outputDirInput.value,
       archiveFormat: state.archiveFormat,
+      suffix: dom.suffixInput.value.trim() || "_kecil",
     };
   }
 
@@ -472,6 +513,7 @@
     state.preset = btn.dataset.preset;
     activateSegment(dom.presetSegmented, btn);
     dom.presetHint.textContent = PRESET_HINTS[state.preset] || "";
+    persistSettings();
     renderControlStates();
   }
 
@@ -483,6 +525,7 @@
     dom.extraFormatSelect.value = "";
     dom.extraFormatSelect.classList.remove("active");
     updateTargetFormatHint();
+    persistSettings();
     renderAll();
   }
 
@@ -500,6 +543,7 @@
       dom.extraFormatSelect.classList.add("active");
     }
     updateTargetFormatHint();
+    persistSettings();
     renderAll();
   }
 
@@ -522,6 +566,7 @@
     state.outputMode = btn.dataset.output;
     activateSegment(dom.outputSegmented, btn);
     dom.customDirBox.classList.toggle("hidden", state.outputMode !== "custom");
+    persistSettings();
   }
 
   function handleArchiveClick(event) {
@@ -529,7 +574,24 @@
     if (!btn || state.isRunning) return;
     state.archiveFormat = btn.dataset.archive;
     activateSegment(dom.archiveSegmented, btn);
+    persistSettings();
     renderFileList();
+  }
+
+  function handleTargetToggleChange() {
+    syncTargetControls();
+    persistSettings();
+  }
+
+  function handleSuffixChange() {
+    state.suffix = dom.suffixInput.value.trim() || "_kecil";
+    persistSettings();
+  }
+
+  async function handleSubfolderToggleChange() {
+    state.includeSubfolders = dom.subfolderToggle.checked;
+    persistSettings();
+    await syncFolderScanModeToBackend();
   }
 
   function syncTargetControls() {
@@ -548,6 +610,7 @@
     dom.unitButtons.forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.unit === unit);
     });
+    persistSettings();
   }
 
   function applyQuickTarget(value, unit) {
@@ -556,6 +619,7 @@
     dom.targetValue.value = value;
     selectTargetUnit(unit);
     syncTargetControls();
+    persistSettings();
   }
 
   function activateSegment(container, activeButton) {
@@ -578,10 +642,14 @@
 
   function renderControlStates() {
     const hasFiles = state.files.length > 0;
+    const mergeableCount = countMergeableFiles();
     dom.btnPickFiles.disabled = state.isRunning;
     dom.btnPickFolder.disabled = state.isRunning;
+    dom.btnMergePdf.disabled = state.isRunning || mergeableCount < 2;
     dom.btnClearAll.disabled = state.isRunning || !hasFiles;
     dom.btnPickOutput.disabled = state.isRunning;
+    dom.suffixInput.disabled = state.isRunning;
+    dom.subfolderToggle.disabled = state.isRunning;
     dom.targetToggle.disabled = state.isRunning;
     dom.extraFormatSelect.disabled = state.isRunning;
     dom.quickChips.forEach((chip) => {
@@ -648,14 +716,18 @@
     }
 
     const fragment = document.createDocumentFragment();
-    state.files.forEach((file) => fragment.appendChild(createExplorerFileRow(file)));
+    state.files.forEach((file, index) => fragment.appendChild(createExplorerFileRow(file, index)));
     dom.fileList.appendChild(fragment);
   }
 
-  function createExplorerFileRow(file) {
+  function createExplorerFileRow(file, index) {
     const row = document.createElement("div");
     row.className = `file-row status-${file.status}`;
     row.setAttribute("role", "row");
+
+    if (canPreviewFile(file)) {
+      row.addEventListener("dblclick", () => openPreviewModal(file));
+    }
 
     row.append(
       buildNameCell(file),
@@ -663,7 +735,7 @@
       buildSizeCell(file),
       buildResultCell(file),
       buildStatusCell(file),
-      buildFileActions(file)
+      buildFileActions(file, index)
     );
     return row;
   }
@@ -848,32 +920,84 @@
     return "Siap";
   }
 
-  function buildFileActions(file) {
+  function buildFileActions(file, index) {
     const container = document.createElement("div");
     container.className = "file-actions";
 
-    if (file.outputPath) {
-      const revealBtn = document.createElement("button");
-      revealBtn.type = "button";
-      revealBtn.className = "card-action-btn";
-      revealBtn.title = "Tampilkan file hasil di Explorer";
-      revealBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1M5 19h14a2 2 0 0 0 2-2l1-5H7l-2 7z"/></svg>';
-      revealBtn.addEventListener("click", () => window.pywebview.api.reveal_in_explorer(file.outputPath));
-      container.appendChild(revealBtn);
+    if (state.files.length >= 2) {
+      container.append(
+        createRowIconButton(
+          "Naikkan urutan",
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          state.isRunning || index === 0,
+          () => handleMoveFileUp(file.path)
+        ),
+        createRowIconButton(
+          "Turunkan urutan",
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+          state.isRunning || index === state.files.length - 1,
+          () => handleMoveFileDown(file.path)
+        )
+      );
     }
 
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "card-action-btn remove";
-    removeBtn.title = "Hapus dari daftar";
-    removeBtn.disabled = state.isRunning;
-    removeBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg>';
-    removeBtn.addEventListener("click", () => handleRemoveFile(file.path));
+    if (file.categoryCode === "PDF") {
+      container.appendChild(
+        createRowIconButton(
+          "Pisah halaman PDF menjadi file terpisah",
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M12 4v16" stroke-linecap="round"/></svg>',
+          state.isRunning,
+          () => handleSplitPdf(file.path)
+        )
+      );
+    }
+
+    if (canPreviewFile(file)) {
+      container.appendChild(
+        createRowIconButton(
+          "Pratinjau Sebelum & Sesudah",
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+          false,
+          () => openPreviewModal(file)
+        )
+      );
+    }
+
+    if (file.outputPath) {
+      container.appendChild(
+        createRowIconButton(
+          "Tampilkan file hasil di Explorer",
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1M5 19h14a2 2 0 0 0 2-2l1-5H7l-2 7z"/></svg>',
+          false,
+          () => window.pywebview.api.reveal_in_explorer(file.outputPath)
+        )
+      );
+    }
+
+    const removeBtn = createRowIconButton(
+      "Hapus dari daftar",
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/></svg>',
+      state.isRunning,
+      () => handleRemoveFile(file.path)
+    );
+    removeBtn.classList.add("remove");
     container.appendChild(removeBtn);
 
     return container;
+  }
+
+  function createRowIconButton(title, svgMarkup, disabled, onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "card-action-btn";
+    button.title = title;
+    button.disabled = disabled;
+    button.innerHTML = svgMarkup;
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      onClick();
+    });
+    return button;
   }
 
   function toggleTheme() {
@@ -1082,5 +1206,312 @@
   function handleOpenReleaseNotes() {
     if (!isBridgeReady()) return;
     window.pywebview.api.open_release_page();
+  }
+
+  function countMergeableFiles() {
+    return state.files.filter((file) => file.categoryCode === "IMG" || file.categoryCode === "PDF").length;
+  }
+
+  function canPreviewFile(file) {
+    return Boolean(file.outputPath && (file.categoryCode === "IMG" || file.categoryCode === "PDF"));
+  }
+
+  async function handleMoveFileUp(path) {
+    if (!isBridgeReady() || state.isRunning) return;
+    const response = await window.pywebview.api.move_file_up(path);
+    if (response && response.moved) {
+      applyFileOrder(response.order);
+    }
+  }
+
+  async function handleMoveFileDown(path) {
+    if (!isBridgeReady() || state.isRunning) return;
+    const response = await window.pywebview.api.move_file_down(path);
+    if (response && response.moved) {
+      applyFileOrder(response.order);
+    }
+  }
+
+  function applyFileOrder(order) {
+    const byPath = new Map(state.files.map((item) => [item.path, item]));
+    state.files = order.map((path) => byPath.get(path)).filter(Boolean);
+    renderFileList();
+  }
+
+  async function handleMergeToPdf() {
+    if (!isBridgeReady() || state.isRunning) return;
+    const config = collectOptionsPayload();
+    state.isRunning = true;
+    dom.footerSummary.textContent = "Menggabungkan file menjadi 1 PDF...";
+    renderControlStates();
+    try {
+      const response = await window.pywebview.api.merge_to_pdf(config);
+      if (!response || !response.started) {
+        state.isRunning = false;
+        renderControlStates();
+        showToast((response && response.error) || "Gagal menggabungkan PDF.", "error");
+      }
+    } catch (error) {
+      state.isRunning = false;
+      renderControlStates();
+      showToast(`Gagal menggabungkan PDF: ${error.message || error}`, "error");
+    }
+  }
+
+  function handleMergeDone(payload) {
+    state.isRunning = false;
+    if (payload.ok) {
+      if (payload.lastOutputDir) {
+        state.lastOutputDir = payload.lastOutputDir;
+      }
+      dom.overallProgress.style.width = "100%";
+      dom.footerSummary.textContent = `Selesai — ${payload.outputName} (${payload.pageCount} halaman · ${payload.outputSizeLabel})`;
+      showToast(`Berhasil gabung ${payload.sourceCount} file ke ${payload.outputName}.`, "success");
+    } else {
+      dom.footerSummary.textContent = "Penggabungan PDF gagal.";
+      showToast(payload.error || "Gagal menggabungkan PDF.", "error");
+    }
+    renderAll();
+  }
+
+  async function handleSplitPdf(path) {
+    if (!isBridgeReady() || state.isRunning) return;
+    const config = collectOptionsPayload();
+    state.isRunning = true;
+    dom.footerSummary.textContent = "Memisahkan halaman PDF...";
+    renderControlStates();
+    try {
+      const response = await window.pywebview.api.split_pdf(path, config);
+      if (!response || !response.started) {
+        state.isRunning = false;
+        renderControlStates();
+        showToast((response && response.error) || "Gagal memisahkan PDF.", "error");
+      }
+    } catch (error) {
+      state.isRunning = false;
+      renderControlStates();
+      showToast(`Gagal memisahkan PDF: ${error.message || error}`, "error");
+    }
+  }
+
+  function handleSplitDone(payload) {
+    state.isRunning = false;
+    if (payload.ok) {
+      if (payload.lastOutputDir) {
+        state.lastOutputDir = payload.lastOutputDir;
+      }
+      dom.overallProgress.style.width = "100%";
+      dom.footerSummary.textContent = `Selesai — ${payload.sourceName} dipisah menjadi ${payload.pageCount} file PDF.`;
+      showToast(`Berhasil memisahkan ${payload.pageCount} halaman PDF.`, "success");
+    } else {
+      dom.footerSummary.textContent = "Pemisahan PDF gagal.";
+      showToast(payload.error || "Gagal memisahkan PDF.", "error");
+    }
+    renderAll();
+  }
+
+  async function openPreviewModal(file) {
+    if (!isBridgeReady() || !file.outputPath) return;
+    state.previewOutputPath = file.outputPath;
+    dom.previewModalTitle.textContent = file.name;
+    dom.previewModalSub.textContent = "Memuat pratinjau Sebelum & Sesudah...";
+    dom.previewBeforeMeta.textContent = file.originalLabel;
+    dom.previewAfterMeta.textContent = file.compressedLabel || "-";
+    dom.previewBeforeImg.removeAttribute("src");
+    dom.previewAfterImg.removeAttribute("src");
+    dom.previewModal.classList.remove("hidden");
+
+    try {
+      const response = await window.pywebview.api.get_file_preview(file.path, file.outputPath);
+      if (!response || !response.ok) {
+        closePreviewModal();
+        showToast((response && response.error) || "Pratinjau tidak tersedia.", "error");
+        return;
+      }
+      populatePreviewAssets(file, response.original, response.compressed);
+    } catch (error) {
+      closePreviewModal();
+      showToast(`Gagal memuat pratinjau: ${error.message || error}`, "error");
+    }
+  }
+
+  function populatePreviewAssets(file, original, compressed) {
+    const savingsText = file.savingsPercent > 0 ? `Hemat ${file.savingsPercent}%` : file.detail || "";
+    dom.previewModalSub.textContent = `${file.originalLabel} → ${file.compressedLabel || "-"} · ${savingsText}`;
+    if (original) {
+      dom.previewBeforeImg.src = original.dataUrl;
+      dom.previewBeforeMeta.textContent = `${original.sizeLabel} (${original.width}×${original.height})`;
+    }
+    if (compressed) {
+      dom.previewAfterImg.src = compressed.dataUrl;
+      dom.previewAfterMeta.textContent = `${compressed.sizeLabel} (${compressed.width}×${compressed.height})`;
+    }
+  }
+
+  function closePreviewModal() {
+    dom.previewModal.classList.add("hidden");
+    state.previewOutputPath = "";
+  }
+
+  function handlePreviewReveal() {
+    if (!isBridgeReady() || !state.previewOutputPath) return;
+    window.pywebview.api.reveal_in_explorer(state.previewOutputPath);
+  }
+
+  function persistSettings() {
+    const payload = {
+      preset: state.preset,
+      targetEnabled: state.targetEnabled,
+      targetValue: dom.targetValue.value,
+      targetUnit: state.targetUnit,
+      targetFormat: state.targetFormat,
+      outputMode: state.outputMode,
+      outputDir: dom.outputDirInput.value,
+      archiveFormat: state.archiveFormat,
+      suffix: dom.suffixInput.value.trim() || "_kecil",
+      includeSubfolders: state.includeSubfolders,
+    };
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+    } catch (_error) {
+      return;
+    }
+  }
+
+  function restoreSavedSettings() {
+    let saved = null;
+    try {
+      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      saved = raw ? JSON.parse(raw) : null;
+    } catch (_error) {
+      return;
+    }
+    if (!saved || typeof saved !== "object") return;
+
+    applyRestoredPreset(saved.preset);
+    applyRestoredTarget(saved);
+    applyRestoredFormat(saved.targetFormat);
+    applyRestoredOutput(saved);
+    applyRestoredArchiveAndSubfolder(saved);
+  }
+
+  function applyRestoredPreset(preset) {
+    if (!preset || !PRESET_HINTS[preset]) return;
+    const btn = dom.presetSegmented.querySelector(`[data-preset="${preset}"]`);
+    if (!btn) return;
+    state.preset = preset;
+    activateSegment(dom.presetSegmented, btn);
+    dom.presetHint.textContent = PRESET_HINTS[preset];
+  }
+
+  function applyRestoredTarget(saved) {
+    dom.targetToggle.checked = Boolean(saved.targetEnabled);
+    if (saved.targetValue) {
+      dom.targetValue.value = saved.targetValue;
+    }
+    if (saved.targetUnit === "KB" || saved.targetUnit === "MB") {
+      state.targetUnit = saved.targetUnit;
+      dom.unitButtons.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.unit === saved.targetUnit);
+      });
+    }
+    syncTargetControls();
+  }
+
+  function applyRestoredFormat(targetFormat) {
+    if (!targetFormat || !IMAGE_FORMAT_LABELS[targetFormat]) return;
+    state.targetFormat = targetFormat;
+    const segBtn = dom.targetFormatSegmented.querySelector(`[data-target-format="${targetFormat}"]`);
+    if (segBtn) {
+      activateSegment(dom.targetFormatSegmented, segBtn);
+      dom.extraFormatSelect.value = "";
+      dom.extraFormatSelect.classList.remove("active");
+    } else {
+      activateSegment(dom.targetFormatSegmented, null);
+      dom.extraFormatSelect.value = targetFormat;
+      dom.extraFormatSelect.classList.add("active");
+    }
+    updateTargetFormatHint();
+  }
+
+  function applyRestoredOutput(saved) {
+    if (saved.outputMode === "same" || saved.outputMode === "custom") {
+      state.outputMode = saved.outputMode;
+      const btn = dom.outputSegmented.querySelector(`[data-output="${saved.outputMode}"]`);
+      activateSegment(dom.outputSegmented, btn);
+      dom.customDirBox.classList.toggle("hidden", saved.outputMode !== "custom");
+    }
+    if (typeof saved.outputDir === "string") {
+      dom.outputDirInput.value = saved.outputDir;
+    }
+    if (typeof saved.suffix === "string" && saved.suffix.trim()) {
+      state.suffix = saved.suffix.trim();
+      dom.suffixInput.value = state.suffix;
+    }
+  }
+
+  function applyRestoredArchiveAndSubfolder(saved) {
+    if (saved.archiveFormat === "zip" || saved.archiveFormat === "zst") {
+      state.archiveFormat = saved.archiveFormat;
+      const btn = dom.archiveSegmented.querySelector(`[data-archive="${saved.archiveFormat}"]`);
+      activateSegment(dom.archiveSegmented, btn);
+    }
+    if (typeof saved.includeSubfolders === "boolean") {
+      state.includeSubfolders = saved.includeSubfolders;
+      dom.subfolderToggle.checked = saved.includeSubfolders;
+    }
+  }
+
+  async function syncFolderScanModeToBackend() {
+    if (!isBridgeReady()) return;
+    const mode = state.includeSubfolders ? "recursive" : "top_level";
+    try {
+      await window.pywebview.api.set_folder_scan_mode(mode);
+    } catch (_error) {
+      return;
+    }
+  }
+
+  function bindKeyboardShortcuts() {
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (!dom.previewModal.classList.contains("hidden")) {
+          closePreviewModal();
+          return;
+        }
+        if (state.isRunning) {
+          handleCancelCompression();
+        }
+        return;
+      }
+
+      if (!event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+
+      if (key === "o" && !event.shiftKey) {
+        event.preventDefault();
+        if (!state.isRunning) handlePickFiles();
+        return;
+      }
+      if (key === "o" && event.shiftKey) {
+        event.preventDefault();
+        if (!state.isRunning) handlePickFolder();
+        return;
+      }
+      if (key === "enter") {
+        event.preventDefault();
+        if (!dom.btnStart.disabled) handleStartCompression();
+        return;
+      }
+      if (key === "m") {
+        event.preventDefault();
+        if (!dom.btnMergePdf.disabled) handleMergeToPdf();
+        return;
+      }
+      if ((key === "delete" || key === "backspace") && event.shiftKey) {
+        event.preventDefault();
+        if (!dom.btnClearAll.disabled) handleClearAll();
+      }
+    });
   }
 })();

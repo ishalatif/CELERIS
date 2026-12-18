@@ -18,7 +18,7 @@
             </svg>
           </div>
           <span class="app-title">Celeris</span>
-          <span class="version-tag" id="versionPill">v2.3.0</span>
+          <span class="version-tag" id="versionPill">v2.4.0</span>
         </div>
 
         <div class="toolbar-divider" aria-hidden="true"></div>
@@ -43,6 +43,13 @@
         <div class="toolbar-divider" aria-hidden="true"></div>
 
         <div class="command-group">
+          <button class="cmd-btn" id="btnMergePdf" type="button" disabled title="Gabungkan semua Gambar & PDF di antrean menjadi 1 file PDF (Ctrl+M)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M12 7v10M9 12h6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Gabung PDF</span>
+          </button>
+
           <button class="cmd-btn" id="btnClearAll" type="button" disabled title="Bersihkan seluruh daftar antrean">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M3 6h18M8 6V4h8v2M6 6l1 14a1.5 1.5 0 0 0 1.5 1.4h7A1.5 1.5 0 0 0 17 20l1-14" stroke-linecap="round" stroke-linejoin="round"/>
@@ -197,6 +204,10 @@
               <input type="text" id="outputDirInput" placeholder="Pilih folder tujuan..." readonly />
               <button class="win-btn win-btn-standard win-btn-sm" id="btnPickOutput" type="button">Pilih...</button>
             </div>
+            <div class="suffix-row">
+              <label class="suffix-label" for="suffixInput">Akhiran nama file</label>
+              <input type="text" class="win-text-input" id="suffixInput" value="_kecil" maxlength="24" placeholder="_kecil" />
+            </div>
           </section>
 
           <section class="setting-section">
@@ -206,6 +217,13 @@
             <div class="segmented-2col" id="archiveSegmented">
               <button class="seg-btn active" type="button" data-archive="zip">ZIP (Windows)</button>
               <button class="seg-btn" type="button" data-archive="zst">ZSTD (.zst)</button>
+            </div>
+            <div class="setting-label-row setting-toggle-row">
+              <span class="setting-sub-label">Sertakan subfolder</span>
+              <label class="win-switch">
+                <input type="checkbox" id="subfolderToggle" checked />
+                <span class="win-switch-track"></span>
+              </label>
             </div>
           </section>
         </div>
@@ -284,6 +302,48 @@
         </div>
       </div>
     </footer>
+  </div>
+
+  <div class="modal-backdrop hidden" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
+    <div class="win-dialog">
+      <div class="win-dialog-header">
+        <div class="win-dialog-title-wrap">
+          <h3 id="previewModalTitle">Perbandingan Hasil</h3>
+          <span class="win-dialog-sub" id="previewModalSub">Memuat pratinjau...</span>
+        </div>
+        <button class="cmd-btn cmd-icon-only cmd-icon-sm" id="btnClosePreview" type="button" title="Tutup (Esc)" aria-label="Tutup pratinjau">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div class="win-dialog-body">
+        <div class="preview-grid" id="previewGrid">
+          <div class="preview-pane">
+            <div class="preview-pane-header">
+              <span>Sebelum (Asli)</span>
+              <span class="preview-meta" id="previewBeforeMeta">—</span>
+            </div>
+            <div class="preview-stage">
+              <img id="previewBeforeImg" alt="Pratinjau file asli" />
+            </div>
+          </div>
+          <div class="preview-pane">
+            <div class="preview-pane-header">
+              <span>Sesudah (Hasil)</span>
+              <span class="preview-meta" id="previewAfterMeta">—</span>
+            </div>
+            <div class="preview-stage">
+              <img id="previewAfterImg" alt="Pratinjau file hasil" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="win-dialog-footer">
+        <button class="win-btn win-btn-standard" id="btnPreviewReveal" type="button">Buka di Explorer</button>
+        <button class="win-btn win-btn-primary" id="btnPreviewDone" type="button">Tutup</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>

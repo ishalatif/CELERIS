@@ -11,17 +11,20 @@ if (-not (Test-Path $venvPython)) {
     & $venvPython -m pip install -r requirements.txt pyinstaller
 }
 
-Write-Host "Generating Celeris icon..."
+Write-Host "Generating Celeris icon and Windows version metadata..."
 & $venvPython installer\generate_icon.py
+& $venvPython installer\generate_version_info.py
 
-Write-Host "Building standalone Celeris executable with PyInstaller..."
+Write-Host "Building standalone Celeris executable with PyInstaller (no UPX)..."
 & $venvPython -m PyInstaller `
     --noconfirm `
     --clean `
+    --noupx `
     --windowed `
     --onedir `
     --name Celeris `
     --icon assets\icon.ico `
+    --version-file build\version_info.txt `
     --add-data "assets\icon.ico;assets" `
     --add-data "shrinker\ui\web;shrinker\ui\web" `
     --collect-all pypdfium2 `

@@ -1,10 +1,12 @@
 """Compression registry and batch orchestration engine."""
 
+import logging
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
 from shrinker.archive_compressor import ArchiveCompressor
 from shrinker.base import FileCompressor
+from shrinker.error_messages import format_friendly_error
 from shrinker.image_compressor import ImageCompressor
 from shrinker.models import (
     CompressionOptions,
@@ -82,6 +84,9 @@ class CompressionEngine:
         return results
 
 
+LOGGER = logging.getLogger("shrinker.engine")
+
+
 def _execute_with_error_boundary(
     compressor: FileCompressor,
     source_path: Path,
@@ -90,6 +95,7 @@ def _execute_with_error_boundary(
     try:
         return compressor.compress(source_path, options)
     except Exception as error:
+        LOGGER.warning("Compression failed for %s: %s", source_path, error)
         original_size = source_path.stat().st_size if source_path.exists() else 0
         return CompressionResult(
             source_path=source_path,
@@ -98,7 +104,7 @@ def _execute_with_error_boundary(
             original_bytes=original_size,
             compressed_bytes=original_size,
             status=CompressionStatus.FAILED,
-            detail=str(error),
+            detail=format_friendly_error(error),
         )
 
 

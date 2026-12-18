@@ -2,7 +2,7 @@
 
 **Cepat · Tangkas · Elegan** — Aplikasi desktop Windows ringan dan modern untuk memperkecil ukuran berbagai jenis file secara pintar.
 
-[![Download Celeris v2.3.0](https://img.shields.io/badge/Download-Celeris%20Setup%20v2.3.0%20(Windows)-0067C0?style=for-the-badge&logo=windows)](https://github.com/ishalatif/CELERIS/releases/latest)
+[![Download Celeris v2.4.0](https://img.shields.io/badge/Download-Celeris%20Setup%20v2.4.0%20(Windows)-0067C0?style=for-the-badge&logo=windows)](https://github.com/ishalatif/CELERIS/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/ishalatif/CELERIS/total?style=for-the-badge&color=0F7B0F)](https://github.com/ishalatif/CELERIS/releases)
 
 ---
@@ -11,12 +11,12 @@
 
 Tidak perlu meng-install Python atau library tambahan apapun:
 
-1. Buka halaman [**Releases**](https://github.com/ishalatif/CELERIS/releases/latest).
-2. Unduh file **`Celeris-Setup-2.3.0.exe`**.
+1. Buka halaman [**Releases**](https://github.com/ishalatif/CELERIS/releases/latest) *(atau halaman web download `docs/` via GitHub Pages)*.
+2. Unduh file **`Celeris-Setup-2.4.0.exe`**.
 3. Klik ganda file installer tersebut, lalu klik **Next → Install**.
    - *(Jika Windows SmartScreen muncul karena installer belum bertanda tangan digital komersial, klik **More info → Run anyway**).*
    - *(Jika sebelumnya sudah terpasang versi lama, **tidak perlu uninstall** — installer otomatis menimpa dengan versi terbaru).*
-4. Centang **Buat shortcut di Desktop** agar mudah dibuka kapan saja.
+4. Centang **Buat shortcut di Desktop** dan **Tambahkan 'Kompres dengan Celeris' di menu klik kanan Explorer** agar mudah diakses kapan saja.
 
 ### Auto-Update Langsung dari Aplikasi (Mulai v2.2.0)
 
@@ -26,22 +26,23 @@ Celeris secara otomatis mengecek pembaruan dari GitHub Releases saat dibuka (ata
 
 ## Fitur Utama
 
+- **Gabung & Pisah PDF**
+  - **Gabung ke 1 PDF (`Ctrl+M`)**: susun urutan banyak gambar (`JPG`, `PNG`, `WebP`, dll.) dan/atau dokumen `PDF` lalu gabungkan menjadi 1 file PDF utuh — sekaligus terkompresi sesuai level & target ukuran KB/MB.
+  - **Pisah Halaman PDF**: pecah file PDF multi-halaman menjadi file PDF per lembar (`_hal1`, `_hal2`, dst.) dengan 1 klik.
 - **Konversi Tipe File (Ubah Format)**
   - **Gambar ↔ Gambar / PDF**: ubah format gambar (`JPG`, `PNG`, `WebP`, `AVIF`, `BMP`, `TIFF`, `GIF`, `ICO`) ke format gambar lain atau langsung ke **PDF**, bisa secara massal maupun diatur khusus per file di daftar antrean.
   - **PDF → Gambar**: ekspor halaman PDF menjadi `JPG`, `PNG`, atau `WebP` (otomatis penomoran `_hal1`, `_hal2`, dst. untuk PDF banyak halaman).
   - **Kompresi & Konversi Sekaligus** atau pilih level **Asli** untuk hanya mengubah tipe file tanpa menurunkan dimensi.
-- **Kompresi Pintar per Jenis File**
+- **Kompresi Pintar & Paralel Multi-Core**
   - **Gambar** (`JPG`, `JPEG`, `PNG`, `WebP`, `BMP`, `TIFF`, `AVIF`, `GIF`, `ICO`) — optimasi kualitas, kuantisasi warna PNG, serta pengecilan dimensi otomatis tanpa merusak orientasi foto (EXIF).
   - **PDF** — optimasi struktur & gambar internal (`pypdf`), dilanjutkan rasterisasi adaptif (`pypdfium2`) bila diperlukan untuk menembus target ukuran KB/MB.
   - **Dokumen Office** (`.docx`, `.xlsx`, `.pptx`) — mengompresi media gambar di dalam dokumen & repacking arsip tanpa merusak format Office.
   - **File Lainnya (Universal)** — kompresi ke format **ZIP** (standar Windows) atau **ZSTD (`.zst`)** untuk rasio kompresi tinggi.
 - **Target Ukuran Maksimal (KB / MB)** — dilengkapi tombol cepat **200 KB**, **500 KB**, **1 MB**, dan **2 MB** (cocok untuk syarat upload berkas/formulir).
-- **3 Level Kompresi** — *Ringan*, *Seimbang (Rekomendasi)*, dan *Maksimal*.
-- **Antarmuka Ultra-Modern & Interaktif (WebView2)**
-  - **Drag & Drop** file atau folder langsung ke dalam jendela aplikasi.
-  - **Mode Gelap & Terang (Dark / Light Mode)** 1 klik.
-  - **Batch Processing** banyak file sekaligus di background thread dengan bar visual penghematan per file.
-  - **Aman** — file asli tidak pernah ditimpa (hasil otomatis diberi akhiran `_kecil` atau disimpan di folder pilihan).
+- **Antarmuka Native Windows Explorer (Terang & Gelap)**
+  - **Pratinjau Sebelum & Sesudah** untuk membandingkan ketajaman gambar/PDF hasil kompresi.
+  - **Menu Klik Kanan Windows Explorer**, **Drag & Drop** (termasuk subfolder), **Simpan Pengaturan Terakhir**, **Akhiran Nama Custom**, dan **Shortcut Keyboard** (`Ctrl+O`, `Ctrl+Shift+O`, `Ctrl+Enter`, `Ctrl+M`, `Esc`).
+  - **100% Offline & Aman untuk PC Kantor** — pemrosesan lokal tanpa unggah ke server, tidak pernah menimpa file asli, build tanpa UPX, serta log diagnostik lokal di `%LOCALAPPDATA%\Celeris\logs`.
 
 ---
 
